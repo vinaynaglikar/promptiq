@@ -1,6 +1,23 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const AuthContext = createContext(null);
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
+async function parseResponse(res, fallbackMsg) {
+  const text = await res.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = {};
+  }
+
+  if (!res.ok) {
+    const msg = data.error?.message || data.detail || (res.status === 409 ? 'An account with this email already exists' : `${fallbackMsg} (${res.status})`);
+    throw new Error(msg);
+  }
+  return data;
+}
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem('promptiq_token'));
@@ -23,14 +40,16 @@ export function AuthProvider({ children }) {
         return;
       }
       try {
-        const res = await fetch('/api/auth/me', {
+        const url = `${API_BASE}/api/auth/me`;
+        const res = await fetch(url, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         });
         if (res.ok) {
-          const userData = await res.json();
-          if (mounted) {
+          const text = await res.text();
+          const userData = text ? JSON.parse(text) : null;
+          if (mounted && userData) {
             setUser(userData);
             localStorage.setItem('promptiq_user', JSON.stringify(userData));
           }
@@ -54,18 +73,14 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   const login = async (email, password) => {
-    const res = await fetch('/api/auth/login', {
+    const url = `${API_BASE}/api/auth/login`;
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      const msg = data.error?.message || data.detail || 'Login failed';
-      throw new Error(msg);
-    }
-
+    const data = await parseResponse(res, 'Login failed');
     setToken(data.access_token);
     setUser(data.user);
     localStorage.setItem('promptiq_token', data.access_token);
@@ -74,7 +89,8 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (email, password, fullName) => {
-    const res = await fetch('/api/auth/register', {
+    const url = `${API_BASE}/api/auth/register`;
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -84,12 +100,7 @@ export function AuthProvider({ children }) {
       }),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      const msg = data.error?.message || data.detail || 'Registration failed';
-      throw new Error(msg);
-    }
-
+    const data = await parseResponse(res, 'Registration failed');
     setToken(data.access_token);
     setUser(data.user);
     localStorage.setItem('promptiq_token', data.access_token);
