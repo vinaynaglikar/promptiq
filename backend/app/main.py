@@ -28,10 +28,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS setup
+# CORS setup: when allow_credentials=True, browsers reject wildcard '*'.
+# We filter out '*' and use allow_origin_regex so the server echoes the requesting origin dynamically.
+allowed_origins = [o for o in settings.cors_origin_list if o != "*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
+    allow_origins=allowed_origins,
     allow_origin_regex=r"^https?://.*",
     allow_credentials=True,
     allow_methods=["*"],
