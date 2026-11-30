@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const AuthContext = createContext(null);
-const API_BASE = import.meta.env.VITE_API_URL || 'https://promptiq-2ifl.onrender.com';
+const rawBase = (import.meta.env.VITE_API_URL || 'https://promptiq-2ifl.onrender.com').trim().replace(/\/+$/, '');
+const API_BASE = rawBase.includes('promptiq-2if1') ? rawBase.replace('promptiq-2if1', 'promptiq-2ifl') : rawBase;
 
 async function parseResponse(res, fallbackMsg) {
   const text = await res.text();

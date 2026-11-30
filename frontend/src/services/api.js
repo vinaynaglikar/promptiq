@@ -2,7 +2,8 @@
  * Central API client with normalized error handling according to Appendix C.
  */
 
-const API_BASE = import.meta.env.VITE_API_URL || 'https://promptiq-2ifl.onrender.com';
+const rawBase = (import.meta.env.VITE_API_URL || 'https://promptiq-2ifl.onrender.com').trim().replace(/\/+$/, '');
+const API_BASE = rawBase.includes('promptiq-2if1') ? rawBase.replace('promptiq-2if1', 'promptiq-2ifl') : rawBase;
 
 export class ApiError extends Error {
   constructor(code, message, details = []) {
