@@ -45,6 +45,21 @@ app.include_router(health_router)
 app.include_router(auth_router)
 
 
+@app.get("/")
+def root():
+    return {
+        "status": "online",
+        "service": "PromptIQ API",
+        "docs": "/docs",
+        "health": "/api/health"
+    }
+
+
+@app.head("/")
+def root_head():
+    return {}
+
+
 # Unified error handlers per Appendix C
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
