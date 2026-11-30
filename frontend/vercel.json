@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://promptiq-2if1.onrender.com/api/$1"
+      "destination": "https://promptiq-2ifl.onrender.com/api/$1"
     },
     {
       "source": "/(.*)",
