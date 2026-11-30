@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { SlidersHorizontal, Loader2, ArrowRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { SlidersHorizontal, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
   const navigate = useNavigate();
-  const { login, register, isAuthenticated } = useAuth();
+  const { login, register, isAuthenticated, loading: authLoading } = useAuth();
 
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [email, setEmail] = useState('');
@@ -15,7 +15,7 @@ export default function Login() {
   const [error, setError] = useState('');
 
   // If already authenticated, redirect to dashboard
-  if (isAuthenticated) {
+  if (!authLoading && isAuthenticated) {
     navigate('/dashboard', { replace: true });
     return null;
   }
@@ -42,29 +42,29 @@ export default function Login() {
       } else {
         await register(trimmedEmail, password, fullName.trim());
       }
-      navigate('/dashboard');
+      navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError(err.message || 'Authentication failed. Please try again.');
+      setError(err.message || 'Authentication failed. Please check your credentials.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-[80vh] flex flex-col justify-center items-center px-4 py-12">
+    <div className="min-h-screen flex flex-col justify-center items-center px-4 py-12 bg-background">
       <div className="w-full max-w-sm space-y-6">
         {/* Brand header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-elevated border border-border text-primaryText mb-1">
+          <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-elevated border border-border text-primaryText mb-1 shadow-xs">
             <SlidersHorizontal className="w-5 h-5" strokeWidth={1.75} />
           </div>
           <h1 className="text-xl font-semibold text-primaryText tracking-tight">
-            {mode === 'login' ? 'Sign in to PromptIQ' : 'Create PromptIQ account'}
+            {mode === 'login' ? 'Sign in to PromptIQ' : 'Create an account'}
           </h1>
           <p className="text-xs text-secondaryText">
             {mode === 'login'
-              ? 'Access saved evaluations and cloud history'
-              : 'Save and synchronize your prompts across sessions'}
+              ? 'Enter your credentials to access the evaluation dashboard'
+              : 'Register to start evaluating and improving your AI prompts'}
           </p>
         </div>
 
@@ -142,7 +142,7 @@ export default function Login() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'register' ? 'At least 6 characters' : 'Enter password'}
+                placeholder={mode === 'register' ? 'At least 6 characters' : 'Enter your password'}
                 className="w-full px-3 py-2 text-xs rounded-md border border-border bg-surface text-primaryText focus:border-neutral-400 focus:outline-none"
               />
             </div>
@@ -171,18 +171,11 @@ export default function Login() {
               </button>
             </div>
           </form>
-
-          {/* Continue as guest */}
-          <div className="pt-2 border-t border-border text-center">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-1 text-xs text-secondaryText hover:text-primaryText transition-colors"
-            >
-              <span>Continue as guest (offline mode)</span>
-              <ArrowRight className="w-3 h-3" strokeWidth={1.5} />
-            </Link>
-          </div>
         </div>
+
+        <p className="text-center text-[11px] text-mutedText">
+          PromptIQ &copy; {new Date().getFullYear()} – Deterministic Prompt Calibration
+        </p>
       </div>
     </div>
   );
