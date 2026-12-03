@@ -22,62 +22,63 @@ PromptIQ evaluates, diagnoses, and improves prompts before they are sent to an A
 
 ## Inputs to Identify
 
-From the user's request, identify (or infer if omitted):
+From the user's message, identify (or infer if omitted):
 - **Prompt:** The raw prompt text to evaluate or improve.
-- **Category:** `general` | `coding` | `content_writing` | `education` | `research` | `image_generation` (infer from prompt if not specified).
-- **Target AI:** `general` (Any AI, default) | `chatgpt` | `claude` | `gemini` | `reasoning` (o1/o3/DeepSeek-R1) | `image` (Midjourney/Flux/DALL-E).
+- **Category:** `general` | `coding` | `content_writing` | `education` | `research` | `image_generation` (infer from prompt if omitted).
+- **Target AI:** `general` (Any AI, default) | `chatgpt` | `claude` | `gemini` | `reasoning` (o1/o3/R1) | `image` (Midjourney/Flux/DALL-E).
 
-If the user passes no prompt text, ask them to paste the prompt (and optionally their target AI) and wait.
+If the user gives no prompt text, ask them to paste their prompt (and optional Target AI) and wait.
 
-## Workflow
+## 5-Dimension Scoring Rubric (0–100 each)
 
-### 1. Evaluate Across 5 Dimensions
+Score each dimension transparently using these weighted signals:
 
-Score each dimension `0–100` using the detailed signals in [references/rubric.md](./references/rubric.md):
+1. **Clarity (25%):**
+   - Clear imperative action verb (or visual subject noun phrase for `image_generation`): +25
+   - Focused task (1–3 distinct directives): +15 (`4–5`: +8, `>5`: 0)
+   - Adequate length (`>= 10` words): +15 (`5–9`: +8)
+   - Complete sentence with terminal punctuation: +15
+   - No vague filler (`stuff`, `things`, `something`, `better`, `good`, `nice`, `fix it`): +15
+   - Meaningful content words present: +15
+   - Penalties: dangling pronoun reference (`it`/`this`/`that` with no referent): -15; each detected conflict: -15 (capped)
+2. **Specificity (20%):**
+   - Depth (`>= 40` words: +25, `15–39`: +12), concrete numbers/versions/technical terms (up to +25), stated audience (+15), scope/depth bounds (+15), example/reference (+10), category-specific parameters (+10).
+3. **Context (20%):**
+   - Expert role/persona (+20, omitted for `image_generation`/`reasoning`), background/situation (+25), goal/purpose (+20), target platform/medium (+15), input/reference material provided (+20).
+4. **Constraints (15%):**
+   - Length/size limit (+25), tone/style (+20), mandatory inclusions (+20), negative exclusions (+20), technical stack/versions (+15).
+5. **Output Format (20%):**
+   - Explicit format named (`JSON`, `markdown table`, `bullet points`, `code block`; or aspect ratio/resolution/medium for images: +40), internal sections/structure (+25), output item quantity (+15), ordering/sequence (+20).
 
-| Dimension | Weight | What it checks |
-|---|---|---|
-| **Clarity** | 25% | Direct action verb (or visual subject), focused 1–3 directives, complete sentence, no vague filler (`things`, `stuff`, `better`), no dangling `it`/`this`, minus conflict penalties |
-| **Specificity** | 20% | Depth/detail, concrete numbers or technical terms, target audience, scope/length bounds, examples/references, category criteria |
-| **Context** | 20% | Expert role/persona (not for image/reasoning), background situation, goal/purpose, target platform, provided input material |
-| **Constraints** | 15% | Word/line limits, tone/style, mandatory inclusions, negative exclusions, technical stack/versions |
-| **Output Format** | 20% | Explicit format (JSON, table, bullets, code block, or aspect ratio/medium for images), structural sections, item counts, ordering |
-
-Compute the weighted **Overall Score** (`0–100`, rounded half-up):
+Compute weighted **Overall Score** (`round_half_up(sum(score_i * weight_i))`, `0–100`):
 - `0–29` **Weak** · `30–49` **Needs Work** · `50–69` **Fair** · `70–84` **Good** · `85–100` **Excellent**
 
-### 2. Check Conflicts & Target AI Notices
+## Target AI Notices & Formatting Rules
 
-- **Conflicts:** Check for opposing length (`short` vs `detailed`), opposing numeric bounds (`under 50 words` vs `at least 500 words`), opposing tone (`formal` vs `casual`), or format mismatches.
-- **Target AI Notices:**
-  - `claude`: If long/multi-part without XML delimiters, recommend `<context>`, `<task>`, `<constraints>`.
-  - `chatgpt`: If long/multi-part without Markdown headings or bullets, recommend `###` sections.
-  - `gemini`: If context-heavy without an explicit output schema, recommend placing context first and schema at the end.
-  - `reasoning`: If the prompt includes heavy persona framing (`Act as...`) or `think step-by-step`, advise removing it—reasoning models perform best with crisp goals, hard constraints, and an output schema.
-  - `image`: If the prompt uses conversational requests (`please`, `can you`, `act as`), advise switching to comma-separated visual descriptors, lighting, style, and aspect ratio.
+Surface relevant notices before rewriting:
+- `claude`: If multi-part without XML tags, recommend `<context>`, `<task>`, `<constraints>`.
+- `chatgpt`: If multi-part without Markdown headings or bullets, recommend `###` sections.
+- `gemini`: If context-heavy without an explicit output schema, recommend context-first + explicit schema at the end.
+- `reasoning`: If persona framing (`Act as...`) or `think step-by-step` appears, advise removing it—reasoning models perform best with crisp goals, hard constraints, and an output schema.
+- `image`: If conversational requests (`please`, `can you`, `act as`) appear, advise direct comma-separated visual descriptors, style, lighting, and aspect ratio.
 
-### 3. Improve Without Altering Intent
+Preserve the user's normalized wording verbatim, fill missing context/constraints/output-format with `[UPPERCASE_PLACEHOLDERS]`, add `"Do not invent facts, statistics, or sources; say so if you are unsure."` (omit for `image`/`image_generation`), and format by Target AI:
 
-Normalize whitespace/capitalization on the user's original prompt, preserve their core request verbatim, add missing elements using `[UPPERCASE_PLACEHOLDERS]`, and render using the **Target AI** layout:
+- **Any AI (`general`):** `Act as [ROLE].` (omit for `image_generation`) -> `Task:` -> `Input:` (if dangling ref) -> `Context:` / `Audience:` -> `Requirements:` -> `Output format:`
+- **ChatGPT (`chatgpt`):** Markdown headings `### Role`, `### Task`, `### Input`, `### Context`, `### Constraints`, `### Output Format`
+- **Claude (`claude`):** Clean XML tags `<role>`, `<task>`, `<input>`, `<context>`, `<constraints>`, `<output_format>`
+- **Gemini (`gemini`):** Context-first order: `Role` -> `Context` / `Audience` -> `Input` -> `Task` -> `Constraints` -> `Output format`
+- **Reasoning (`reasoning`):** Omit `Act as ...` role fluff; use `Goal:`, `Input:`, `Context:`, `Constraints:`, `Output format:`
+- **Image AI (`image`):** Omit role, audience, and anti-hallucination prose; use `Subject & scene:`, `Visual details:` (`Style & medium`, `Lighting & composition`, `Avoid`), and single-line comma-separated `Output format` ending with `[ASPECT_RATIO]`.
 
-- **Any AI (`general`):**
-  `Act as [ROLE].` (omit for `image_generation`) -> `Task: ...` -> `Input:` (if dangling reference) -> `Context:` / `Audience:` -> `Requirements:` -> `Output format:`
-- **ChatGPT (`chatgpt`):**
-  Markdown headings: `### Role`, `### Task`, `### Input`, `### Context`, `### Constraints`, `### Output Format`
-- **Claude (`claude`):**
-  Clean XML tags: `<role>`, `<task>`, `<input>`, `<context>`, `<constraints>`, `<output_format>`
-- **Gemini (`gemini`):**
-  Context-first ordering: `Role` -> `Context` / `Audience` -> `Input` -> `Task` -> `Constraints` -> `Output format`
-- **Reasoning (`reasoning`):**
-  Omit `Act as ...` role fluff; use `Goal:`, `Input:`, `Context:`, `Constraints:`, `Output format:`
-- **Image AI (`image`):**
-  Omit role, audience, and anti-hallucination prose; use `Subject & scene:`, `Visual details:` (`Style & medium`, `Lighting & composition`, `Avoid`), and single-line comma-separated `Output format` ending with `[ASPECT_RATIO]`.
+**Category Defaults:**
+- *Roles:* `coding` -> `an experienced software engineer`; `content_writing` -> `an experienced content writer`; `education` -> `an experienced teacher`; `research` -> `a careful research assistant`; `general` -> `a knowledgeable assistant`.
+- *Output Formats:* `general` -> clear paragraphs or bullets; `coding` -> single fenced code block + brief explanation; `content_writing` -> title, intro, headed sections, conclusion; `education` -> overview, step-by-step explanation, worked example, practice question; `research` -> summary, bulleted findings, limitations, sources (no fabrication); `image_generation` -> single comma-separated line ending with aspect ratio `[ASPECT_RATIO]`.
 
-### 4. Response Format
+## Response Structure
 
-Present the result clearly and concisely:
 1. **Score & Summary:** Overall score (`X/100 · Label`), Target AI, Category, and a compact 5-dimension table.
-2. **Findings:** Any detected conflicts, target-AI notices, top strengths, and top 2–3 actionable improvements.
-3. **Improved Prompt:** Inside a single fenced code block so the user can copy it in one click.
-4. **Placeholders to Fill:** Bullet list of any `[UPPERCASE_PLACEHOLDERS]` left for the user to customize.
-5. **Short Disclaimer:** Note that the score reflects structural completeness rather than guaranteed AI output quality.
+2. **Findings:** Any detected conflicts, Target AI notices, strengths, and top 2–3 suggestions.
+3. **Improved Prompt:** Inside a single fenced code block for one-click copy.
+4. **Placeholders to Fill:** Bullet list of `[UPPERCASE_PLACEHOLDERS]` remaining.
+5. **Disclaimer:** Brief note that the score reflects structural completeness, not guaranteed AI output quality.
