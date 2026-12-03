@@ -63,7 +63,73 @@ def is_non_english(text: str) -> bool:
     return False
 
 
-def evaluate_prompt(prompt: str, category: str = "general") -> Dict[str, Any]:
+def get_target_model_notices(
+    trimmed: str,
+    category: str,
+    target_model: str,
+    param_results: Dict[str, ParameterResult],
+) -> List[str]:
+    """Generates non-scoring advisory notices tailored to the selected target AI model."""
+    if not target_model or target_model == "general":
+        return []
+
+    notices: List[str] = []
+    text_lower = trimmed.lower()
+    word_count = len(trimmed.split())
+
+    if target_model == "claude":
+        if word_count >= 50 and not re.search(r"<[a-zA-Z_][a-zA-Z0-9_-]*>", trimmed):
+            notices.append(
+                "Claude responds well when instructions, context, and input data are separated with XML tags (e.g., <context>, <task>)."
+            )
+    elif target_model == "chatgpt":
+        if word_count >= 50 and not re.search(r"(^|\n)\s*(#{1,6}\s|[-*]\s|\d+\.\s)", trimmed):
+            notices.append(
+                "For ChatGPT, structuring multi-part instructions with Markdown headings or bulleted constraints improves adherence."
+            )
+    elif target_model == "gemini":
+        if word_count >= 50 and param_results["output_format"].score < 50:
+            notices.append(
+                "For Gemini, place background context before the core task and specify an explicit output schema at the end."
+            )
+    elif target_model == "reasoning":
+        matched_ctx_ids = {s.id for s in param_results["context"].matched}
+        has_cot = bool(
+            re.search(
+                r"\b(step[\s-]by[\s-]step|chain[\s-]of[\s-]thought|think carefully|think through)\b",
+                text_lower,
+            )
+        )
+        if "role_persona" in matched_ctx_ids or has_cot:
+            notices.append(
+                "Reasoning models (o1/o3/R1) perform best with a concise goal, hard constraints, and output schema—avoid heavy persona framing or explicit 'think step-by-step' instructions."
+            )
+    elif target_model == "image":
+        has_conversational = bool(
+            re.search(r"\b(act as|please|could you|can you|write me|tell me)\b", text_lower)
+        )
+        if has_conversational:
+            notices.append(
+                "Image AI models (Midjourney/Flux) respond best to direct comma-separated visual descriptors, style, lighting, and aspect ratio rather than conversational requests."
+            )
+
+    if target_model in {"chatgpt", "claude", "gemini", "reasoning"} and category == "image_generation":
+        notices.append(
+            "You selected an image generation category with a text model target. Switch Target AI to Image AI for visual prompt formatting."
+        )
+    elif target_model == "image" and category != "image_generation":
+        notices.append(
+            "You selected Image AI as the target model. Consider switching Category to Image prompt for visual rubric scoring."
+        )
+
+    return notices
+
+
+def evaluate_prompt(
+    prompt: str,
+    category: str = "general",
+    target_model: str = "general",
+) -> Dict[str, Any]:
     """
     Evaluates prompt across 5 parameters and returns complete evaluation dict.
     Deterministic, transparent, reproducible.
@@ -104,6 +170,7 @@ def evaluate_prompt(prompt: str, category: str = "general") -> Dict[str, Any]:
     notices: List[str] = []
     if is_non_english(trimmed):
         notices.append("The scoring rules are tuned for English prompts; results for other languages may be unreliable.")
+    notices.extend(get_target_model_notices(trimmed, category, target_model, param_results))
 
     scores_dict = {
         name: {

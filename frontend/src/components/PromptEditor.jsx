@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { Eraser, Loader2, ChevronDown, Check, Wand2 } from 'lucide-react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { Eraser, Loader2, ChevronDown, Check, Wand2, Cpu } from 'lucide-react';
 
 const CATEGORIES = [
   { value: 'coding', label: 'Coding' },
@@ -8,6 +8,15 @@ const CATEGORIES = [
   { value: 'education', label: 'Education' },
   { value: 'research', label: 'Research' },
   { value: 'image_generation', label: 'Image prompt' },
+];
+
+const TARGET_MODELS = [
+  { value: 'general', label: 'Any AI' },
+  { value: 'chatgpt', label: 'ChatGPT' },
+  { value: 'claude', label: 'Claude' },
+  { value: 'gemini', label: 'Gemini' },
+  { value: 'reasoning', label: 'Reasoning' },
+  { value: 'image', label: 'Image AI' },
 ];
 
 const SAMPLE_PROMPTS = [
@@ -44,11 +53,31 @@ export default function PromptEditor({
   error,
   category = 'coding',
   onCategoryChange,
+  targetModel = 'general',
+  onTargetModelChange,
   score = null,
 }) {
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState(null);
+  const menusRef = useRef(null);
   const maxLen = 5000;
   const currentLen = prompt ? prompt.length : 0;
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (menusRef.current && !menusRef.current.contains(e.target)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   // Live dynamic telemetry metrics
   const telemetry = useMemo(() => {
@@ -81,6 +110,7 @@ export default function PromptEditor({
   };
 
   const currentCatObj = CATEGORIES.find((c) => c.value === category) || { label: 'Coding' };
+  const currentModelObj = TARGET_MODELS.find((m) => m.value === targetModel) || { label: 'Any AI' };
 
   return (
     <div className="bg-surface rounded-xl border border-border p-6 max-w-3xl mx-auto space-y-4">
@@ -95,10 +125,10 @@ export default function PromptEditor({
           </p>
         </div>
 
-        {/* Score indicator & category dropdown */}
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        {/* Score indicator, target AI model & category dropdowns */}
+        <div ref={menusRef} className="flex items-center gap-2 self-start sm:self-auto">
           {score !== null && score !== undefined && (
-            <span className="px-2 py-0.5 rounded-md text-xs font-mono font-medium bg-elevated border border-border text-secondaryText">
+            <span className="px-2 py-0.5 rounded-md text-xs font-mono tabular-nums font-medium bg-elevated border border-border text-secondaryText">
               Score: <span className="text-primaryText font-semibold">{score}</span>/100
             </span>
           )}
@@ -106,16 +136,59 @@ export default function PromptEditor({
           <div className="relative">
             <button
               type="button"
-              onClick={() => onCategoryChange && setDropdownOpen(!dropdownOpen)}
+              aria-label="Target AI model"
+              aria-expanded={openMenu === 'model'}
+              onClick={() => onTargetModelChange && setOpenMenu(openMenu === 'model' ? null : 'model')}
+              className="px-2.5 py-1 rounded-md text-xs font-medium bg-elevated border border-border text-secondaryText hover:text-primaryText transition-colors flex items-center gap-1.5"
+            >
+              <Cpu className="w-3.5 h-3.5 text-mutedText" strokeWidth={1.5} />
+              <span>{currentModelObj.label}</span>
+              {onTargetModelChange && (
+                <ChevronDown className={`w-3.5 h-3.5 text-mutedText transition-transform ${openMenu === 'model' ? 'rotate-180' : ''}`} strokeWidth={1.5} />
+              )}
+            </button>
+
+            {openMenu === 'model' && onTargetModelChange && (
+              <div className="absolute right-0 top-full mt-1 w-40 bg-surface border border-border rounded-md shadow-card z-20 py-1 overflow-hidden">
+                <div className="px-2.5 py-1 text-[11px] text-mutedText border-b border-border mb-1">
+                  Target AI
+                </div>
+                {TARGET_MODELS.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    onClick={() => {
+                      onTargetModelChange(m.value);
+                      setOpenMenu(null);
+                    }}
+                    className={`w-full px-2.5 py-1 text-xs text-left flex items-center justify-between transition-colors ${targetModel === m.value
+                        ? 'bg-elevated text-primaryText font-medium'
+                        : 'text-secondaryText hover:bg-elevated hover:text-primaryText'
+                      }`}
+                  >
+                    <span>{m.label}</span>
+                    {targetModel === m.value && <Check className="w-3.5 h-3.5 text-primaryText" strokeWidth={1.75} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Prompt category"
+              aria-expanded={openMenu === 'category'}
+              onClick={() => onCategoryChange && setOpenMenu(openMenu === 'category' ? null : 'category')}
               className="px-2.5 py-1 rounded-md text-xs font-medium bg-elevated border border-border text-secondaryText hover:text-primaryText transition-colors flex items-center gap-1.5"
             >
               <span>{currentCatObj.label}</span>
               {onCategoryChange && (
-                <ChevronDown className={`w-3.5 h-3.5 text-mutedText transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} strokeWidth={1.5} />
+                <ChevronDown className={`w-3.5 h-3.5 text-mutedText transition-transform ${openMenu === 'category' ? 'rotate-180' : ''}`} strokeWidth={1.5} />
               )}
             </button>
 
-            {dropdownOpen && onCategoryChange && (
+            {openMenu === 'category' && onCategoryChange && (
               <div className="absolute right-0 top-full mt-1 w-36 bg-surface border border-border rounded-md shadow-card z-20 py-1 overflow-hidden">
                 <div className="px-2.5 py-1 text-[11px] text-mutedText border-b border-border mb-1">
                   Category
@@ -126,13 +199,12 @@ export default function PromptEditor({
                     type="button"
                     onClick={() => {
                       onCategoryChange(cat.value);
-                      setDropdownOpen(false);
+                      setOpenMenu(null);
                     }}
-                    className={`w-full px-2.5 py-1 text-xs text-left flex items-center justify-between transition-colors ${
-                      category === cat.value
+                    className={`w-full px-2.5 py-1 text-xs text-left flex items-center justify-between transition-colors ${category === cat.value
                         ? 'bg-elevated text-primaryText font-medium'
                         : 'text-secondaryText hover:bg-elevated hover:text-primaryText'
-                    }`}
+                      }`}
                   >
                     <span>{cat.label}</span>
                     {category === cat.value && <Check className="w-3.5 h-3.5 text-primaryText" strokeWidth={1.75} />}

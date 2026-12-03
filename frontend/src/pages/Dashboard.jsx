@@ -12,6 +12,7 @@ export default function Dashboard({ health }) {
   const navigate = useNavigate();
   const [prompt, setPrompt] = useState('');
   const [category, setCategory] = useState('coding');
+  const [targetModel, setTargetModel] = useState('general');
   const [inlineError, setInlineError] = useState('');
   const [useLocalAi, setUseLocalAi] = useState(false);
 
@@ -26,7 +27,7 @@ export default function Dashboard({ health }) {
       return;
     }
     try {
-      await evaluate(trimmed, category);
+      await evaluate(trimmed, category, targetModel);
     } catch (err) {
       setInlineError(err.message || 'Evaluation failed.');
     }
@@ -51,11 +52,12 @@ export default function Dashboard({ health }) {
       const data = await improve({
         prompt: trimmed,
         category,
+        target_model: targetModel,
         evaluation_id: evalId,
         mode,
       });
 
-      navigate('/improve', { state: { improvementData: data, category } });
+      navigate('/improve', { state: { improvementData: data, category, targetModel } });
     } catch (err) {
       setInlineError(err.message || 'Improvement failed.');
     }
@@ -86,6 +88,8 @@ export default function Dashboard({ health }) {
         error={inlineError}
         category={category}
         onCategoryChange={setCategory}
+        targetModel={targetModel}
+        onTargetModelChange={setTargetModel}
         score={evalResult?.overall_score}
       />
 

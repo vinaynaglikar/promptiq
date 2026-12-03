@@ -56,13 +56,13 @@ async function request(url, options = {}) {
 
 export const api = {
   getHealth: () => request('/api/health'),
-  evaluatePrompt: (prompt, category) => request('/api/evaluate', {
+  evaluatePrompt: (prompt, category, target_model = 'general') => request('/api/evaluate', {
     method: 'POST',
-    body: JSON.stringify({ prompt, category }),
+    body: JSON.stringify({ prompt, category, target_model }),
   }),
-  improvePrompt: ({ prompt, category, evaluation_id, mode }) => request('/api/improve', {
+  improvePrompt: ({ prompt, category, target_model = 'general', evaluation_id, mode }) => request('/api/improve', {
     method: 'POST',
-    body: JSON.stringify({ prompt, category, evaluation_id, mode }),
+    body: JSON.stringify({ prompt, category, target_model, evaluation_id, mode }),
   }),
   getHistory: (limit = 50, offset = 0) => request(`/api/history?limit=${limit}&offset=${offset}`),
   deleteHistoryItem: (id) => request(`/api/history/${id}`, {

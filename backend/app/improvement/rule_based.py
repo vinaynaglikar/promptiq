@@ -4,6 +4,7 @@ from app.improvement.templates import (
     CATEGORY_ROLES,
     CATEGORY_FORMATS,
     NO_FABRICATION_CONSTRAINT,
+    TARGET_MODEL_LABELS,
 )
 from app.evaluation.scorer import evaluate_prompt
 from app.evaluation.diff import compute_diff
@@ -39,20 +40,82 @@ def extract_placeholders(text: str) -> List[str]:
     return result
 
 
+def _format_sections(
+    blocks: List[Tuple[str, str]],
+    target_model: str,
+) -> str:
+    """Formats logical prompt blocks according to the selected target AI model."""
+    if target_model == "claude":
+        tag_map = {
+            "role": "role",
+            "task": "task",
+            "input": "input",
+            "context": "context",
+            "constraints": "constraints",
+            "output_format": "output_format",
+        }
+        return "\n\n".join(
+            f"<{tag_map[key]}>\n{body}\n</{tag_map[key]}>"
+            for key, body in blocks
+        )
+
+    if target_model == "chatgpt":
+        heading_map = {
+            "role": "### Role",
+            "task": "### Task",
+            "input": "### Input",
+            "context": "### Context",
+            "constraints": "### Constraints",
+            "output_format": "### Output Format",
+        }
+        return "\n\n".join(f"{heading_map[key]}\n{body}" for key, body in blocks)
+
+    if target_model == "gemini":
+        order = {"role": 0, "context": 1, "input": 2, "task": 3, "constraints": 4, "output_format": 5}
+        ordered = sorted(blocks, key=lambda item: order.get(item[0], 99))
+        blocks = ordered
+
+    rendered: List[str] = []
+    for key, body in blocks:
+        if key == "role":
+            rendered.append(body)
+        elif key == "task":
+            if target_model == "reasoning":
+                rendered.append(f"Goal: {body}")
+            elif target_model == "image":
+                rendered.append(f"Subject & scene: {body}")
+            else:
+                rendered.append(f"Task: {body}")
+        elif key == "input":
+            rendered.append(f"Input:\n{body}")
+        elif key == "context":
+            rendered.append(body)
+        elif key == "constraints":
+            label = "Constraints" if target_model in {"reasoning", "gemini"} else (
+                "Visual details" if target_model == "image" else "Requirements"
+            )
+            rendered.append(f"{label}:\n{body}")
+        elif key == "output_format":
+            rendered.append(f"Output format: {body}")
+    return "\n\n".join(rendered)
+
+
 def improve_prompt_rule_based(
     prompt: str,
     category: str = "general",
-    orig_eval: Dict[str, Any] = None
+    orig_eval: Dict[str, Any] = None,
+    target_model: str = "general",
 ) -> Dict[str, Any]:
     """
-    Deterministic rule-based prompt improvement engine implementing Appendix D.1.
+    Deterministic rule-based prompt improvement engine implementing Appendix D.1,
+    optionally formatted for a specific target AI model.
     """
     if orig_eval is None:
-        orig_eval = evaluate_prompt(prompt, category=category)
+        orig_eval = evaluate_prompt(prompt, category=category, target_model=target_model)
 
     normalized_task = normalize_task_text(prompt)
     changes: List[Dict[str, str]] = []
-    sections: List[str] = []
+    blocks: List[Tuple[str, str]] = []
 
     # Check existing parameter results
     clarity_res = orig_eval["scores"]["clarity"]
@@ -62,24 +125,31 @@ def improve_prompt_rule_based(
     out_res = orig_eval["scores"]["output_format"]
     conflicts = orig_eval.get("conflicts", [])
 
-    # 1. Role (if no role detected and not Image Generation)
+    is_image_mode = category == "image_generation" or target_model == "image"
+
+    # 1. Role (if no role detected and not Image Generation / Reasoning)
     matched_role_ids = [s["id"] for s in ctx_res["matched"]]
     role_name = CATEGORY_ROLES.get(category)
-    if role_name and "role_persona" not in matched_role_ids:
-        role_text = f"Act as {role_name}."
-        sections.append(role_text)
-        changes.append({
-            "type": "added_role",
-            "description": "Added a role (suggested default – edit if needed)."
-        })
+    if role_name and "role_persona" not in matched_role_ids and not is_image_mode:
+        if target_model == "reasoning":
+            changes.append({
+                "type": "target_model_style",
+                "description": "Omitted persona framing because reasoning models perform better with direct task framing."
+            })
+        else:
+            blocks.append(("role", f"Act as {role_name}."))
+            changes.append({
+                "type": "added_role",
+                "description": "Added a role (suggested default – edit if needed)."
+            })
 
     # 2. Task (Always present with normalized original wording)
-    sections.append(f"Task: {normalized_task}")
+    blocks.append(("task", normalized_task))
 
     # Check for dangling reference in original prompt
     clarity_missed_ids = [s["id"] for s in clarity_res["missed"]]
     if "dangling_reference" in clarity_missed_ids:
-        sections.append("Input:\n[PASTE_THE_TEXT_OR_CODE_HERE]")
+        blocks.append(("input", "[PASTE_THE_TEXT_OR_CODE_HERE]"))
         changes.append({
             "type": "added_placeholder",
             "description": "Added [PASTE_THE_TEXT_OR_CODE_HERE] – insert the material to be improved."
@@ -87,7 +157,7 @@ def improve_prompt_rule_based(
 
     # 3. Context & Audience (if Context < 70 or Specificity < 70)
     context_lines = []
-    if ctx_res["score"] < 70:
+    if ctx_res["score"] < 70 and target_model != "image":
         context_lines.append("Context: [WHO_YOU_ARE_AND_WHY_YOU_NEED_THIS]")
         changes.append({
             "type": "added_placeholder",
@@ -96,7 +166,7 @@ def improve_prompt_rule_based(
 
     # Audience
     has_audience = "audience_stated" in [s["id"] for s in spec_res["matched"]]
-    if not has_audience and category != "image_generation":
+    if not has_audience and not is_image_mode:
         context_lines.append("Audience: [TARGET_AUDIENCE]")
         changes.append({
             "type": "added_placeholder",
@@ -104,12 +174,20 @@ def improve_prompt_rule_based(
         })
 
     if context_lines:
-        sections.append("\n".join(context_lines))
+        blocks.append(("context", "\n".join(context_lines)))
 
     # 4. Requirements (if Constraints < 70)
     req_lines = []
     if const_res["score"] < 70:
-        if category == "coding":
+        if target_model == "image":
+            req_lines.append("- Style & medium: [ART_STYLE_OR_MEDIUM]")
+            req_lines.append("- Lighting & composition: [LIGHTING_AND_COMPOSITION]")
+            req_lines.append("- Avoid: [NEGATIVE_CONSTRAINTS]")
+            changes.append({
+                "type": "added_placeholder",
+                "description": "Added [ART_STYLE_OR_MEDIUM], [LIGHTING_AND_COMPOSITION], and [NEGATIVE_CONSTRAINTS] for image generation."
+            })
+        elif category == "coding":
             req_lines.append("- Language & Version: [LANGUAGE_AND_VERSION]")
             req_lines.append("- Testing: [TEST_FRAMEWORK_OR_CASES]")
             changes.append({
@@ -125,7 +203,7 @@ def improve_prompt_rule_based(
             })
 
         # Add safe default anti-hallucination constraint (omit for Image Generation)
-        if category != "image_generation":
+        if not is_image_mode:
             req_lines.append(f"- {NO_FABRICATION_CONSTRAINT}")
             changes.append({
                 "type": "added_constraint",
@@ -133,15 +211,23 @@ def improve_prompt_rule_based(
             })
 
     if req_lines:
-        sections.append("Requirements:\n" + "\n".join(req_lines))
+        blocks.append(("constraints", "\n".join(req_lines)))
 
     # 5. Output Format (if Output Format < 70)
     if out_res["score"] < 70:
-        cat_format = CATEGORY_FORMATS.get(category, CATEGORY_FORMATS["general"])
-        sections.append(f"Output format: {cat_format}")
+        fmt_key = "image_generation" if target_model == "image" else category
+        cat_format = CATEGORY_FORMATS.get(fmt_key, CATEGORY_FORMATS["general"])
+        blocks.append(("output_format", cat_format))
         changes.append({
             "type": "added_output_format",
             "description": "Added output structure (suggested default – edit if needed)."
+        })
+
+    if target_model != "general":
+        target_label = TARGET_MODEL_LABELS.get(target_model, target_model)
+        changes.append({
+            "type": "target_model_style",
+            "description": f"Formatted prompt structure for {target_label}."
         })
 
     # 6. Conflicts: Do NOT auto-resolve; report visibly in changes
@@ -151,12 +237,12 @@ def improve_prompt_rule_based(
             "description": f"Conflict detected: {c['description']} – please decide which instruction to keep."
         })
 
-    improved_prompt = "\n\n".join(sections)
+    improved_prompt = _format_sections(blocks, target_model)
     placeholders = extract_placeholders(improved_prompt)
 
     # Re-evaluate improved prompt: placeholders earn no points
     clean_for_scoring = re.sub(r"\[[A-Z0-9_]+\]", "", improved_prompt)
-    improved_eval = evaluate_prompt(clean_for_scoring, category=category)
+    improved_eval = evaluate_prompt(clean_for_scoring, category=category, target_model=target_model)
 
     # Word-level diff
     diff_segments = compute_diff(prompt, improved_prompt)

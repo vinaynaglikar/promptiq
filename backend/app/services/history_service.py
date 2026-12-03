@@ -22,6 +22,7 @@ def list_history(db: Session, limit: int = 50, offset: int = 0) -> HistoryListRe
         HistoryItem(
             id=r.id,
             category=r.category,
+            target_model=getattr(r, "target_model", None) or "general",
             original_prompt=r.original_prompt,
             improved_prompt=r.improved_prompt,
             original_score=r.original_score,

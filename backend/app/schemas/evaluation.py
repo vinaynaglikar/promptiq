@@ -17,6 +17,15 @@ class ImprovementMode(str, Enum):
     AI = "ai"
 
 
+class TargetModelEnum(str, Enum):
+    GENERAL = "general"
+    CHATGPT = "chatgpt"
+    CLAUDE = "claude"
+    GEMINI = "gemini"
+    REASONING = "reasoning"
+    IMAGE = "image"
+
+
 class Signal(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
@@ -53,12 +62,14 @@ class EvaluateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompt: str = Field(..., description="Prompt text (1 to 5000 characters)")
     category: CategoryEnum = Field(default=CategoryEnum.GENERAL, description="Prompt category")
+    target_model: TargetModelEnum = Field(default=TargetModelEnum.GENERAL, description="Target AI model family")
 
 
 class EvaluateResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     evaluation_id: int
     category: str
+    target_model: str = "general"
     overall_score: int
     label: str
     scores: ScoresSchema
@@ -99,6 +110,7 @@ class ImproveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompt: str = Field(..., description="Prompt text")
     category: CategoryEnum = Field(default=CategoryEnum.GENERAL)
+    target_model: TargetModelEnum = Field(default=TargetModelEnum.GENERAL)
     evaluation_id: Optional[int] = Field(default=None)
     mode: ImprovementMode = Field(default=ImprovementMode.RULE)
 
@@ -106,6 +118,7 @@ class ImproveRequest(BaseModel):
 class ImproveResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     evaluation_id: int
+    target_model: str = "general"
     mode_requested: str
     mode_used: str
     model: Optional[str] = None
@@ -124,6 +137,7 @@ class HistoryItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: int
     category: str
+    target_model: str = "general"
     original_prompt: str
     improved_prompt: Optional[str] = None
     original_score: int

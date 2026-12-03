@@ -12,11 +12,22 @@ import DiffView from '../components/DiffView';
 import ScoreComparison from '../components/ScoreComparison';
 import CopyButton from '../components/CopyButton';
 
+const TARGET_MODEL_LABELS = {
+  general: 'Any AI',
+  chatgpt: 'ChatGPT',
+  claude: 'Claude',
+  gemini: 'Gemini',
+  reasoning: 'Reasoning',
+  image: 'Image AI',
+};
+
 export default function ImproveResults() {
   const location = useLocation();
   const navigate = useNavigate();
   const improvementData = location.state?.improvementData;
   const category = location.state?.category || 'general';
+  const targetModel = improvementData?.target_model || location.state?.targetModel || 'general';
+  const targetModelLabel = TARGET_MODEL_LABELS[targetModel] || targetModel;
 
   const [activePrompt, setActivePrompt] = useState('');
   const [copiedReport, setCopiedReport] = useState(false);
@@ -59,6 +70,9 @@ export default function ImproveResults() {
     isFallback = true;
     modeBannerText = `Local AI was unavailable (${fallback_reason}), so the rule-based engine was used.`;
   }
+  if (targetModel && targetModel !== 'general') {
+    modeBannerText = `${modeBannerText} · Target: ${targetModelLabel}`;
+  }
 
   const generateMarkdownReport = () => {
     const timestamp = new Date().toLocaleString();
@@ -72,6 +86,7 @@ export default function ImproveResults() {
     return `# PromptIQ Evaluation Report
 Generated: ${timestamp}
 Category: ${category}
+Target AI: ${targetModelLabel}
 Mode: ${mode_used} ${model ? `(${model})` : ''}
 
 ## Score Summary

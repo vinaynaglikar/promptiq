@@ -7,11 +7,17 @@ from app.schemas.evaluation import EvaluateResponse, EvaluateRequest
 
 def run_evaluation(request: EvaluateRequest, db: Session) -> EvaluateResponse:
     """Evaluates prompt, saves to database history, returns EvaluateResponse."""
-    eval_result = evaluate_prompt(request.prompt, category=request.category.value)
+    target_model_str = request.target_model.value
+    eval_result = evaluate_prompt(
+        request.prompt,
+        category=request.category.value,
+        target_model=target_model_str,
+    )
 
     # Save to SQLite database
     db_item = EvaluationModel(
         category=request.category.value,
+        target_model=target_model_str,
         original_prompt=request.prompt,
         original_score=eval_result["overall_score"],
         improved_prompt=None,
@@ -24,6 +30,7 @@ def run_evaluation(request: EvaluateRequest, db: Session) -> EvaluateResponse:
     return EvaluateResponse(
         evaluation_id=db_item.id,
         category=request.category.value,
+        target_model=target_model_str,
         overall_score=eval_result["overall_score"],
         label=eval_result["label"],
         scores=eval_result["scores"],

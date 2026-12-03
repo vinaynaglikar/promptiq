@@ -6,7 +6,7 @@ from app.schemas.evaluation import ImproveRequest, ImproveResponse
 from app.evaluation.scorer import evaluate_prompt
 from app.evaluation.diff import compute_diff
 from app.improvement.rule_based import improve_prompt_rule_based, extract_placeholders
-from app.improvement.ai_prompt import OLLAMA_SYSTEM_PROMPT
+from app.improvement.ai_prompt import build_ollama_system_prompt
 from app.improvement.validator import validate_ai_output
 from app.services.ollama_client import check_ollama_availability, call_ollama_chat
 from app.config import settings
@@ -23,7 +23,12 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
     Updates or creates database history record.
     """
     category_str = request.category.value
-    original_eval = evaluate_prompt(request.prompt, category=category_str)
+    target_model_str = request.target_model.value
+    original_eval = evaluate_prompt(
+        request.prompt,
+        category=category_str,
+        target_model=target_model_str,
+    )
 
     mode_requested = request.mode.value
     mode_used = "rule"
@@ -38,7 +43,8 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
         if not is_available:
             fallback_reason = "ollama_unreachable"
         else:
-            ai_text, error_code = await call_ollama_chat(request.prompt, OLLAMA_SYSTEM_PROMPT)
+            system_prompt = build_ollama_system_prompt(target_model_str)
+            ai_text, error_code = await call_ollama_chat(request.prompt, system_prompt)
             if error_code:
                 fallback_reason = error_code
             elif ai_text:
@@ -57,7 +63,12 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
 
     # Fall back to or execute rule-based mode
     if improved_text is None:
-        rule_result = improve_prompt_rule_based(request.prompt, category=category_str, orig_eval=original_eval)
+        rule_result = improve_prompt_rule_based(
+            request.prompt,
+            category=category_str,
+            orig_eval=original_eval,
+            target_model=target_model_str,
+        )
         improved_text = rule_result["improved_prompt"]
         changes = rule_result["changes"]
         mode_used = "rule"
@@ -66,7 +77,11 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
 
     # Re-evaluate improved prompt: strip placeholders before scoring
     clean_for_scoring = re.sub(r"\[[A-Z0-9_]+\]", "", improved_text)
-    improved_eval = evaluate_prompt(clean_for_scoring, category=category_str)
+    improved_eval = evaluate_prompt(
+        clean_for_scoring,
+        category=category_str,
+        target_model=target_model_str,
+    )
 
     diff_segments = compute_diff(request.prompt, improved_text)
 
@@ -75,6 +90,7 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
     if eval_id:
         db_item = db.query(EvaluationModel).filter(EvaluationModel.id == eval_id).first()
         if db_item:
+            db_item.target_model = target_model_str
             db_item.improved_prompt = improved_text
             db_item.improved_score = improved_eval["overall_score"]
             db.commit()
@@ -83,6 +99,7 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
             # Create if ID not found
             db_item = EvaluationModel(
                 category=category_str,
+                target_model=target_model_str,
                 original_prompt=request.prompt,
                 original_score=original_eval["overall_score"],
                 improved_prompt=improved_text,
@@ -95,6 +112,7 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
     else:
         db_item = EvaluationModel(
             category=category_str,
+            target_model=target_model_str,
             original_prompt=request.prompt,
             original_score=original_eval["overall_score"],
             improved_prompt=improved_text,
@@ -107,6 +125,7 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
 
     return ImproveResponse(
         evaluation_id=eval_id,
+        target_model=target_model_str,
         mode_requested=mode_requested,
         mode_used=mode_used,
         model=model_name,

@@ -6,11 +6,11 @@ export function useEvaluate() {
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
 
-  const evaluate = async (prompt, category) => {
+  const evaluate = async (prompt, category, targetModel = 'general') => {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.evaluatePrompt(prompt, category);
+      const data = await api.evaluatePrompt(prompt, category, targetModel);
       setResult(data);
       return data;
     } catch (err) {

@@ -13,5 +13,7 @@ def init_db():
             cols = [r[1] for r in res]
             if "user_id" not in cols:
                 conn.execute(text("ALTER TABLE evaluations ADD COLUMN user_id INTEGER REFERENCES users(id)"))
+            if "target_model" not in cols:
+                conn.execute(text("ALTER TABLE evaluations ADD COLUMN target_model TEXT NOT NULL DEFAULT 'general'"))
         except Exception:
             pass

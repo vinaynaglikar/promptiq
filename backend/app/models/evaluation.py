@@ -13,6 +13,7 @@ class EvaluationModel(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id"), nullable=True)
     category: Mapped[str] = mapped_column(String, nullable=False)
+    target_model: Mapped[str] = mapped_column(String, nullable=False, default="general", server_default="general")
     original_prompt: Mapped[str] = mapped_column(Text, nullable=False)
     improved_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
     original_score: Mapped[int] = mapped_column(Integer, nullable=False)

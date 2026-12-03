@@ -41,6 +41,11 @@ export default function HistoryItem({ item, onDelete }) {
             <span className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-elevated border border-border text-secondaryText">
               {item.category.replace('_', ' ')}
             </span>
+            {item.target_model && item.target_model !== 'general' && (
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-elevated border border-border text-secondaryText">
+                {item.target_model}
+              </span>
+            )}
             <span className="text-xs text-mutedText flex items-center gap-1">
               <Calendar className="w-3 h-3 text-mutedText" strokeWidth={1.5} />
               {formattedDate}
