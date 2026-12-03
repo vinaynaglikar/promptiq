@@ -5,118 +5,105 @@ from app.main import app
 client = TestClient(app)
 
 
-def test_business_website_prompt_detects_missing_info_and_avoids_generic_placeholders():
+def test_business_website_has_minimal_placeholders_and_3_tier_clarification():
     """Prompt 1: 'Create a website for my business.'"""
-    prompt = "Create a website for my business."
     resp = client.post("/api/improve", json={
-        "prompt": prompt,
+        "prompt": "Create a website for my business.",
         "category": "coding",
         "mode": "rule"
     })
     assert resp.status_code == 200
     data = resp.json()
     assert data["detected_intent"] == "business_website"
-    assert data["clarification"]["needs_clarification"] is True
-    assert len(data["clarification"]["questions"]) >= 3
+    clar = data["clarification"]
+    assert clar["needs_clarification"] is True
+    assert len(clar["critical_missing"]) >= 2
+    assert len(clar["optional_missing"]) >= 2
+    assert len(clar["recommended_features"]) >= 3
+    assert len(clar["questions"]) >= 3
 
-    missing_keys = {m["key"] for m in data["original_evaluation"]["missing_information"]}
-    assert {"business_type", "website_purpose", "target_audience", "pages_and_features"}.issubset(missing_keys)
-
-    # No lazy generic placeholders
-    for old_ph in [
-        "[WHO_YOU_ARE_AND_WHY_YOU_NEED_THIS]",
-        "[TARGET_AUDIENCE]",
-        "[LANGUAGE_AND_VERSION]",
-        "[TEST_FRAMEWORK_OR_CASES]",
-    ]:
-        assert old_ph not in data["improved_prompt"]
-
-    # Domain-specific placeholders + clear explanations
-    assert "[BUSINESS_TYPE_AND_PRIMARY_GOAL]" in data["improved_prompt"]
-    assert len(data["placeholder_guides"]) == len(data["placeholders"])
-    assert all(g["description"] for g in data["placeholder_guides"])
+    # Minimal placeholders (<= 3, no excessive bracket spam)
+    assert 1 <= len(data["placeholders"]) <= 3
+    assert "[BUSINESS_TYPE_AND_OFFERINGS]" in data["placeholders"]
+    assert "[PRIMARY_GOAL_AND_AUDIENCE]" in data["placeholders"]
     assert data["improved_evaluation"]["overall_score"] > data["original_evaluation"]["overall_score"]
 
 
-def test_ai_chatbot_prompt_addresses_vague_fast_and_smart():
-    """Prompt 2: 'Make an AI chatbot that is fast and smart.'"""
-    prompt = "Make an AI chatbot that is fast and smart."
+def test_restaurant_website_context_aware_recommendations():
+    """Prompt 2: 'Build a restaurant website.'"""
     resp = client.post("/api/improve", json={
-        "prompt": prompt,
+        "prompt": "Build a restaurant website.",
         "category": "coding",
         "mode": "rule"
     })
     assert resp.status_code == 200
     data = resp.json()
-    assert data["detected_intent"] == "ai_chatbot"
-    assert "fast" in data["original_evaluation"]["clarity_assessment"].lower()
-    assert data["clarification"]["needs_clarification"] is True
-    assert "[CHATBOT_USE_CASE_AND_DOMAIN]" in data["improved_prompt"]
-    assert "[TARGET_LATENCY_MS]" in data["improved_prompt"]
+    assert data["detected_intent"] == "restaurant_website"
+    recs = " ".join(data["clarification"]["recommended_features"]).lower()
+    assert "menu" in recs and "reservation" in recs and "hours" in recs
+    assert "Menu" in data["improved_prompt"]
+    assert "Reservations" in data["improved_prompt"]
+    assert len(data["placeholders"]) <= 2
     assert data["improved_evaluation"]["overall_score"] > data["original_evaluation"]["overall_score"]
 
 
-def test_ecommerce_react_node_preserves_stack_and_states_assumptions():
-    """Prompt 3: 'Build an e-commerce website using React and Node.js.'"""
-    prompt = "Build an e-commerce website using React and Node.js."
+def test_online_shopping_website_context_aware_and_proportional():
+    """Prompt 3: 'Create an online shopping website.'"""
     resp = client.post("/api/improve", json={
-        "prompt": prompt,
+        "prompt": "Create an online shopping website.",
         "category": "coding",
         "mode": "rule"
     })
     assert resp.status_code == 200
     data = resp.json()
     assert data["detected_intent"] == "ecommerce_website"
-    assert data["clarification"]["needs_clarification"] is False
-    assert len(data["clarification"]["assumptions"]) >= 2
-    assert "React" in data["improved_prompt"] and "Node.js" in data["improved_prompt"]
-    assert "[PAYMENT_GATEWAY]" in data["improved_prompt"]
+    recs = " ".join(data["clarification"]["recommended_features"]).lower()
+    assert "catalog" in recs and "cart" in recs and "checkout" in recs and "order tracking" in recs
+    assert len(data["placeholders"]) <= 2
     assert data["improved_evaluation"]["overall_score"] > data["original_evaluation"]["overall_score"]
 
 
-def test_hospital_spring_boot_preserves_stack_and_adds_rbac_and_junit():
-    """Prompt 4: 'Develop a hospital management system using Java Spring Boot.'"""
-    prompt = "Develop a hospital management system using Java Spring Boot."
+def test_personal_portfolio_recommends_projects_skills_testimonials_contact():
+    """Prompt 4: 'Make a personal portfolio.'"""
     resp = client.post("/api/improve", json={
-        "prompt": prompt,
-        "category": "coding",
-        "mode": "rule"
-    })
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["detected_intent"] == "enterprise_system"
-    assert data["clarification"]["needs_clarification"] is False
-    assert "Java" in data["improved_prompt"] and "Spring Boot" in data["improved_prompt"]
-    assert "RBAC" in data["improved_prompt"]
-    assert "JUnit 5" in data["improved_prompt"]
-    assert data["improved_evaluation"]["overall_score"] > data["original_evaluation"]["overall_score"]
-
-
-def test_portfolio_dark_mode_preserves_theme_and_adapts_sections():
-    """Prompt 5: 'Create a personal portfolio website with dark mode.'"""
-    prompt = "Create a personal portfolio website with dark mode."
-    resp = client.post("/api/improve", json={
-        "prompt": prompt,
+        "prompt": "Make a personal portfolio.",
         "category": "coding",
         "mode": "rule"
     })
     assert resp.status_code == 200
     data = resp.json()
     assert data["detected_intent"] == "portfolio_website"
-    assert data["clarification"]["needs_clarification"] is False
-    assert "Dark mode theme" in data["improved_prompt"]
-    assert "[PORTFOLIO_SECTIONS]" in data["improved_prompt"]
-    assert "WCAG" in data["improved_prompt"]
+    recs = " ".join(data["clarification"]["recommended_features"]).lower()
+    assert "projects" in recs and "skills" in recs and "testimonials" in recs and "contact" in recs
+    assert "Dark mode" not in data["improved_prompt"]  # Never assume dark mode unless stated
+    assert len(data["placeholders"]) <= 2
     assert data["improved_evaluation"]["overall_score"] > data["original_evaluation"]["overall_score"]
 
 
-def test_five_prompts_produce_distinct_tailored_outputs():
+def test_startup_landing_page_focuses_on_conversion_and_ux():
+    """Prompt 5: 'Build a landing page for a startup.'"""
+    resp = client.post("/api/improve", json={
+        "prompt": "Build a landing page for a startup.",
+        "category": "coding",
+        "mode": "rule"
+    })
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["detected_intent"] == "startup_landing_page"
+    recs = " ".join(data["clarification"]["recommended_features"]).lower()
+    assert "cta" in recs or "value proposition" in recs
+    assert "lead" in recs
+    assert len(data["placeholders"]) <= 2
+    assert data["improved_evaluation"]["overall_score"] > data["original_evaluation"]["overall_score"]
+
+
+def test_five_website_prompts_produce_distinct_tailored_outputs():
     prompts = [
         "Create a website for my business.",
-        "Make an AI chatbot that is fast and smart.",
-        "Build an e-commerce website using React and Node.js.",
-        "Develop a hospital management system using Java Spring Boot.",
-        "Create a personal portfolio website with dark mode.",
+        "Build a restaurant website.",
+        "Create an online shopping website.",
+        "Make a personal portfolio.",
+        "Build a landing page for a startup.",
     ]
     intents = set()
     outputs = set()
@@ -128,3 +115,24 @@ def test_five_prompts_produce_distinct_tailored_outputs():
         outputs.add(d["improved_prompt"])
     assert len(intents) == 5
     assert len(outputs) == 5
+
+
+def test_preserve_stated_stack_and_deliverable_scope():
+    resp_plan = client.post("/api/improve", json={
+        "prompt": "Plan the architecture and wireframe for a restaurant website.",
+        "category": "coding",
+        "mode": "rule"
+    })
+    assert resp_plan.status_code == 200
+    assert "wireframe" in resp_plan.json()["improved_prompt"].lower()
+    assert "fenced code block" not in resp_plan.json()["improved_prompt"].lower()
+
+    resp_stack = client.post("/api/improve", json={
+        "prompt": "Develop a hospital management system using Java Spring Boot.",
+        "category": "coding",
+        "mode": "rule"
+    })
+    assert resp_stack.status_code == 200
+    d = resp_stack.json()
+    assert "Java" in d["improved_prompt"] and "Spring Boot" in d["improved_prompt"]
+    assert "JUnit 5" in d["improved_prompt"]

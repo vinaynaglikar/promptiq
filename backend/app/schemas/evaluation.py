@@ -77,6 +77,8 @@ class ClarificationResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     needs_clarification: bool
     critical_missing: List[str] = Field(default_factory=list)
+    optional_missing: List[str] = Field(default_factory=list)
+    recommended_features: List[str] = Field(default_factory=list)
     questions: List[str] = Field(default_factory=list)
     assumptions: List[str] = Field(default_factory=list)
 

@@ -105,31 +105,68 @@ export default function ResultList({ evaluation }) {
         </div>
       )}
 
-      {/* Clarification Questions or Explicit Assumptions */}
-      {clarification && (clarification.questions?.length > 0 || clarification.assumptions?.length > 0) && (
-        <div className="bg-surface p-4 rounded-xl border border-border space-y-2.5">
+      {/* Clarification Questions, Recommended Features, or Explicit Assumptions */}
+      {clarification && (
+        clarification.questions?.length > 0 ||
+        clarification.recommended_features?.length > 0 ||
+        clarification.optional_missing?.length > 0 ||
+        clarification.assumptions?.length > 0
+      ) && (
+        <div className="bg-surface p-4 rounded-xl border border-border space-y-3">
           <h3 className="text-xs font-medium text-primaryText flex items-center gap-1.5">
             <HelpCircle className="w-3.5 h-3.5 text-mutedText" strokeWidth={1.75} />
             <span>
-              {clarification.needs_clarification ? 'Clarification questions' : 'Explicit assumptions'}
+              {clarification.needs_clarification ? 'Clarification & context guidance' : 'Context recommendations & assumptions'}
             </span>
           </h3>
           {clarification.questions?.length > 0 && (
-            <ol className="space-y-1.5 text-xs text-primaryText pl-4 list-decimal">
-              {clarification.questions.map((q, idx) => (
-                <li key={idx} className="leading-relaxed">{q}</li>
-              ))}
-            </ol>
+            <div className="space-y-1">
+              <span className="text-[11px] font-medium text-secondaryText block">Critical questions to answer</span>
+              <ol className="space-y-1 text-xs text-primaryText pl-4 list-decimal">
+                {clarification.questions.map((q, idx) => (
+                  <li key={idx} className="leading-relaxed">{q}</li>
+                ))}
+              </ol>
+            </div>
+          )}
+          {clarification.recommended_features?.length > 0 && (
+            <div className="space-y-1 border-t border-border pt-2">
+              <span className="text-[11px] font-medium text-secondaryText block">Recommended features for this context</span>
+              <ul className="space-y-1 text-xs text-secondaryText">
+                {clarification.recommended_features.map((f, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="text-mutedText">•</span>
+                    <span className="leading-relaxed">{f}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {clarification.optional_missing?.length > 0 && (
+            <div className="space-y-1 border-t border-border pt-2">
+              <span className="text-[11px] font-medium text-mutedText block">Optional details (not required to start)</span>
+              <ul className="space-y-1 text-xs text-mutedText">
+                {clarification.optional_missing.map((opt, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span>•</span>
+                    <span className="leading-relaxed">{opt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {clarification.assumptions?.length > 0 && (
-            <ul className="space-y-1 text-xs text-secondaryText">
-              {clarification.assumptions.map((a, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="text-mutedText">•</span>
-                  <span className="leading-relaxed">{a}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-1 border-t border-border pt-2">
+              <span className="text-[11px] font-medium text-secondaryText block">Assumptions applied</span>
+              <ul className="space-y-1 text-xs text-secondaryText">
+                {clarification.assumptions.map((a, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="text-mutedText">•</span>
+                    <span className="leading-relaxed">{a}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       )}

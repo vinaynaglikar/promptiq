@@ -7,13 +7,14 @@ Use this step-by-step procedure for `/promptiq analyze` or the analysis stage of
 - Confirm the prompt is non-empty after trimming and `<= 5000` characters.
 - Check whether the prompt appears non-English (high non-ASCII ratio or multiple non-English stop words); if so, attach an English-calibration advisory notice.
 
-## Step 2: Detect Domain Intent & Missing Information
+## Step 2: Detect Domain Intent, Deliverable Scope & 3-Tier Missing Info
 
-Identify the specific task domain (e.g., `business_website`, `ecommerce_website`, `portfolio_website`, `ai_chatbot`, `enterprise_system`, or category fallback) and check what the user already specified (technologies, UI preferences, roles, security, performance, deployment).
+Identify the specific task domain (e.g., `business_website`, `restaurant_website`, `ecommerce_website`, `portfolio_website`, `startup_landing_page`, `service_website`, `ai_chatbot`, `enterprise_system`, or category fallback) and proportional deliverable scope (`planning`, `ui_ux`, `frontend`, `fullstack`, `testing_deploy`).
 
-Report **only** missing details relevant to that domain:
-- **Critical missing info (>= 2 missing):** Set `needs_clarification = true` and generate 3–5 focused clarification questions that materially change the output.
-- **Actionable prompt (core intent/stack present):** Set `needs_clarification = false` and state explicit architectural/design assumptions.
+Distinguish three tiers:
+1. **`critical_missing`:** Essential details needed before tailored execution (never assume an unspecified business type).
+2. **`optional_missing`:** Nice-to-have details (brand colors, hosting) that should not block progress or create placeholder bloat.
+3. **`recommended_features`:** Context-aware features PromptIQ can reasonably recommend (e.g., Restaurant: menu, reservations, location/hours; E-commerce: catalog, cart, checkout, order tracking; Portfolio: projects, skills, testimonials, contact; Service business: services, booking, pricing info, inquiries; Startup landing page: hero value prop, primary CTA, social proof, lead capture).
 
 ## Step 3: Detect Structural Conflicts
 

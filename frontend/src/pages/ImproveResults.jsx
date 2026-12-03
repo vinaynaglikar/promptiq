@@ -236,8 +236,13 @@ ${formattedChanges || 'None'}
         onPromptChange={setActivePrompt}
       />
 
-      {/* Clarification & Placeholder Guide */}
-      {(clarification?.questions?.length > 0 || clarification?.assumptions?.length > 0 || placeholder_guides?.length > 0) && (
+      {/* Clarification, Recommendations & Placeholder Guide */}
+      {(
+        clarification?.questions?.length > 0 ||
+        clarification?.recommended_features?.length > 0 ||
+        clarification?.assumptions?.length > 0 ||
+        placeholder_guides?.length > 0
+      ) && (
         <div className="bg-surface rounded-xl border border-border p-5 space-y-4">
           {clarification?.questions?.length > 0 && (
             <div className="space-y-2">
@@ -247,6 +252,20 @@ ${formattedChanges || 'None'}
                   <li key={idx} className="leading-relaxed text-primaryText">{q}</li>
                 ))}
               </ol>
+            </div>
+          )}
+
+          {clarification?.recommended_features?.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold text-primaryText">Context-aware recommended features</h3>
+              <ul className="space-y-1.5 text-xs text-secondaryText">
+                {clarification.recommended_features.map((f, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="text-mutedText">•</span>
+                    <span className="leading-relaxed">{f}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 

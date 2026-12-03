@@ -8,155 +8,139 @@ from app.improvement.templates import (
 )
 from app.evaluation.scorer import evaluate_prompt
 from app.evaluation.diff import compute_diff
-from app.evaluation.domain_analyzer import detect_domain, extract_stated_technologies
+from app.evaluation.domain_analyzer import (
+    detect_domain,
+    detect_deliverable_scope,
+    extract_stated_technologies,
+)
 
 
 PLACEHOLDER_CATALOG: Dict[str, Tuple[str, str]] = {
     "[PASTE_THE_TEXT_OR_CODE_HERE]": (
-        "Insert the exact source text, error log, or code snippet that should be analyzed or modified.",
+        "Insert the exact source text, error log, or code snippet to analyze or edit.",
         "Paste function code or draft paragraph here",
     ),
-    "[BUSINESS_TYPE_AND_PRIMARY_GOAL]": (
-        "State your business type/industry, what you sell or offer, and the primary goal (leads, bookings, or sales).",
-        "Local dental clinic aiming to increase online appointment bookings",
+    "[BUSINESS_TYPE_AND_OFFERINGS]": (
+        "State your business type/industry and the core products or services you offer.",
+        "Local residential landscaping company offering lawn care and patio design",
     ),
-    "[IDEAL_CUSTOMERS]": (
-        "Describe who your target customers are so messaging, tone, and calls to action fit them.",
-        "Families and working professionals within 15 miles of Austin, TX",
+    "[PRIMARY_GOAL_AND_AUDIENCE]": (
+        "Specify the main action visitors should take (inquiries, bookings, sales) and who your customers are.",
+        "Generate quote requests from local homeowners",
     ),
-    "[REQUIRED_PAGES_AND_SECTIONS]": (
-        "List the specific pages and key sections the website needs.",
-        "Home, Services, Pricing, About, Testimonials, Contact",
+    "[CUISINE_STYLE_AND_LOCATION]": (
+        "Specify your restaurant's cuisine/dining style and city or neighborhood.",
+        "Family-owned wood-fired Neapolitan pizzeria in Austin, TX",
     ),
-    "[ESSENTIAL_WEBSITE_FEATURES]": (
-        "Specify required interactive functionality (forms, booking widget, newsletter, CMS, analytics).",
-        "Mobile-friendly contact form with spam protection and Google Calendar booking link",
+    "[OPENING_HOURS_AND_RESERVATION_LINK]": (
+        "Provide your opening hours, phone/address, and preferred reservation or ordering method.",
+        "Tue–Sun 11am–10pm; reservations via OpenTable or phone",
     ),
-    "[DESIGN_STYLE_OR_REFERENCE_SITES]": (
-        "Describe preferred visual style, brand colors, or 1-2 reference websites you like.",
-        "Clean editorial layout, warm neutral palette, similar to Linear or Stripe",
+    "[PRODUCT_TYPES_AND_CATALOG_SIZE]": (
+        "Describe what you sell (physical vs. digital products), variants, and approximate catalog size.",
+        "~80 handmade leather accessories with color variants",
     ),
-    "[PREFERRED_TECH_STACK_AND_HOSTING]": (
-        "Specify your preferred framework/CMS and deployment platform (or ask for a recommendation).",
-        "React + Tailwind CSS deployed on Vercel, or static HTML/CSS",
-    ),
-    "[PRODUCT_CATALOG_AND_VARIANTS]": (
-        "Describe what you are selling (physical vs. digital), approximate catalog size, and variants.",
-        "~120 apparel items with size/color variants and inventory tracking",
-    ),
-    "[TARGET_SHOPPERS_AND_CURRENCY]": (
-        "Specify buyer segment (B2C/B2B), primary region, and supported currency.",
-        "B2C shoppers in North America using USD",
-    ),
-    "[PAYMENT_GATEWAY]": (
-        "Name the checkout/payment provider to integrate (using test/sandbox mode during development).",
-        "Stripe Checkout (with guest checkout + order history)",
+    "[PAYMENT_AND_SHIPPING_SCOPE]": (
+        "Specify checkout/payment preferences and shipping or tax regions (using sandbox keys for development).",
+        "Stripe Checkout supporting USD and US flat-rate shipping",
     ),
     "[DATABASE_ENGINE]": (
-        "Specify the database engine for persistent records and relationships.",
-        "PostgreSQL or MySQL",
+        "Specify the database engine for persistent records and orders.",
+        "PostgreSQL or MongoDB",
     ),
-    "[AUTH_AND_DEPLOYMENT_TARGET]": (
-        "Specify authentication method and target hosting environment.",
-        "JWT authentication; frontend on Vercel and API on Render/Railway",
+    "[YOUR_DISCIPLINE_AND_GOAL]": (
+        "State your profession/field and whether the portfolio targets job recruiters or freelance clients.",
+        "Frontend engineer targeting senior product-team roles",
     ),
-    "[YOUR_ROLE_AND_PRIMARY_GOAL]": (
-        "State your profession/discipline and what the portfolio should achieve.",
-        "Full-stack software engineer seeking senior backend/frontend roles",
+    "[FEATURED_PROJECTS_LIST]": (
+        "List 2–4 projects (title, summary, role, link) and contact details to showcase.",
+        "3 React/TypeScript projects with GitHub/live links + LinkedIn and email",
     ),
-    "[PRIMARY_AUDIENCE]": (
-        "Identify who will view the portfolio most.",
-        "Engineering hiring managers and technical recruiters",
+    "[STARTUP_PRODUCT_AND_VALUE_PROP]": (
+        "Explain what your startup's product does and the core problem it solves in one sentence.",
+        "Automated invoice reconciliation tool that saves small agencies 5 hours/week",
     ),
-    "[PORTFOLIO_SECTIONS]": (
-        "List the sections to include on the portfolio.",
-        "Hero bio, 4 featured project case studies, skills/experience timeline, downloadable CV, contact form",
+    "[TARGET_USERS_AND_PRIMARY_CTA]": (
+        "Identify your ideal users and the primary call-to-action button goal.",
+        "Boutique agency founders; CTA: 'Join early access waitlist'",
     ),
-    "[ACCENT_COLOR_OR_TYPOGRAPHY_PREFERENCE]": (
-        "Specify accent colors, typography, or layout inspiration beyond dark mode.",
-        "Charcoal dark background (#111113) with muted blue accent and monospace metadata",
+    "[SERVICE_OFFERINGS_AND_AREA]": (
+        "List your core services and the geographic area or client segment you serve.",
+        "Residential plumbing & emergency repairs in Seattle",
     ),
-    "[FRONTEND_STACK_AND_HOSTING]": (
-        "Choose your preferred frontend stack and static/SSR hosting target.",
-        "React + Tailwind CSS on Vercel or GitHub Pages",
+    "[BOOKING_OR_PRICING_DETAILS]": (
+        "State how clients book/inquire and whether starting prices or packages should be shown.",
+        "Online quote form + emergency phone line with transparent flat-rate diagnostic fee",
     ),
     "[CHATBOT_USE_CASE_AND_DOMAIN]": (
-        "Define the assistant's exact domain and tasks so responses can be scoped accurately.",
-        "SaaS customer support bot answering billing, onboarding, and troubleshooting questions",
-    ),
-    "[CHATBOT_TARGET_USERS]": (
-        "Describe who will use the chatbot and where they access it.",
-        "Logged-in web app users via an embedded support drawer",
+        "Define what the chatbot helps users accomplish and its exact topic boundary.",
+        "SaaS customer support assistant for billing and onboarding",
     ),
     "[KNOWLEDGE_SOURCE_AND_MEMORY]": (
-        "Specify whether the bot retrieves from your docs/APIs (RAG/tools) and how conversation memory works.",
-        "RAG over Markdown help-center docs with 10-turn session history",
+        "Specify whether it retrieves from your docs/APIs (RAG/tools) or uses a general LLM.",
+        "RAG over Markdown help-center docs with session conversation history",
     ),
     "[TARGET_LATENCY_MS]": (
-        "Define a measurable speed target instead of 'fast' (e.g., time-to-first-token and total response budget).",
-        "First streamed token under 800 ms; full reply under 4 seconds",
+        "Replace 'fast' with a measurable speed target (time-to-first-token and streaming).",
+        "Stream first token in under 800 ms",
     ),
     "[LLM_PROVIDER_AND_BACKEND_STACK]": (
-        "Specify the LLM provider/model and backend/UI framework.",
-        "OpenAI/Claude API or local Ollama with FastAPI streaming SSE and React UI",
+        "Specify preferred LLM provider/model and backend/UI framework.",
+        "OpenAI/Claude API or local Ollama with FastAPI SSE",
     ),
     "[USER_ROLES_AND_PERMISSIONS]": (
-        "List the system user roles and what data or actions each role can access.",
-        "Admin (full control), Doctor (patient charts & prescriptions), Receptionist (appointments & billing)",
+        "List the system user roles and what actions each role can perform.",
+        "Admin, Doctor, Nurse, Receptionist, Patient with RBAC",
     ),
     "[CORE_SYSTEM_MODULES]": (
-        "List the core functional modules and domain entities required.",
-        "Patient registration, appointment scheduling, medical records, prescriptions, invoicing",
+        "List the core modules and domain entities required.",
+        "Patient registration, appointment scheduling, medical records, billing",
     ),
     "[API_AND_FRONTEND_SCOPE]": (
-        "Specify whether you need REST APIs only or a paired frontend UI, plus auth strategy.",
-        "RESTful JSON APIs with JWT RBAC and OpenAPI/Swagger documentation",
+        "Specify whether you need REST APIs only or a paired web UI, plus auth strategy.",
+        "REST APIs with JWT RBAC and OpenAPI documentation",
     ),
     "[PROJECT_BACKGROUND_AND_GOAL]": (
-        "Explain the project context and the outcome you want to achieve with this output.",
-        "Building an internal onboarding guide so new hires can set up the repo in 15 minutes",
+        "Explain the project context and the outcome you want to achieve.",
+        "Internal onboarding guide so new developers run the app in 15 minutes",
     ),
     "[INTENDED_AUDIENCE]": (
-        "Specify who will read or use this output so depth and vocabulary match.",
-        "Junior backend developers familiar with basic Python",
+        "Specify who will read or use this output.",
+        "Junior developers familiar with basic Python",
     ),
     "[PROGRAMMING_LANGUAGE_AND_RUNTIME]": (
-        "Specify the language, framework, and version constraints.",
-        "Python 3.12 with standard library only",
+        "Specify language, framework, and version constraints.",
+        "Python 3.12 using standard library only",
     ),
     "[INPUT_OUTPUT_AND_TEST_SCOPE]": (
-        "Describe expected inputs/outputs and which edge cases or tests to include.",
-        "Validate malformed rows and include pytest unit tests",
+        "Describe inputs/outputs and key edge cases or tests to include.",
+        "Handle malformed rows and include pytest unit tests",
     ),
     "[DESIRED_TONE_AND_STYLE]": (
         "Specify the writing tone and stylistic voice.",
-        "Clear, practical, and conversational without marketing hype",
+        "Clear, practical, and free of hype",
     ),
     "[TARGET_WORD_COUNT]": (
-        "Specify an approximate length or word count range.",
+        "Specify an approximate length or word count.",
         "800-1000 words",
     ),
     "[ART_STYLE_OR_MEDIUM]": (
         "Specify the visual medium or artistic style.",
-        "Cinematic editorial photography or clean 3D isometric illustration",
+        "Editorial photography or clean 3D isometric illustration",
     ),
     "[LIGHTING_AND_COMPOSITION]": (
-        "Specify lighting, camera angle, framing, and color mood.",
-        "Soft natural window light, wide-angle framing, muted warm palette",
+        "Specify lighting, framing, and color mood.",
+        "Soft natural window light, wide-angle framing, muted palette",
     ),
     "[NEGATIVE_CONSTRAINTS]": (
         "List visual artifacts or elements to exclude.",
-        "No text overlays, no watermarks, no extra limbs",
+        "No text overlays, no watermarks",
     ),
 }
 
 
 def normalize_task_text(prompt: str) -> str:
-    """
-    Normalizes task text per Appendix D.1:
-    - trim, collapse whitespace, capitalize first letter, ensure terminal punctuation.
-    - Never rewrites the user's words beyond this.
-    """
+    """Normalizes task text while preserving user words verbatim."""
     trimmed = " ".join(prompt.strip().split())
     if not trimmed:
         return ""
@@ -167,7 +151,7 @@ def normalize_task_text(prompt: str) -> str:
 
 
 def extract_placeholders(text: str) -> List[str]:
-    """Extracts all [UPPERCASE_WITH_UNDERSCORES] placeholders in order of appearance."""
+    """Extracts all unique [UPPERCASE_WITH_UNDERSCORES] placeholders in order of appearance."""
     matches = re.findall(r"\[[A-Z0-9_]+\]", text)
     seen = set()
     result = []
@@ -194,6 +178,26 @@ def build_placeholder_guides(placeholders: List[str]) -> List[Dict[str, Any]]:
             "example": example,
         })
     return guides
+
+
+def _expected_output_by_scope(scope: str, domain: str, stated_tech: List[str]) -> str:
+    """Selects a flexible, proportional deliverable instead of forcing full code on every prompt."""
+    if scope == "planning":
+        return "Provide a structured site map, section-by-section wireframe outline, UX/conversion notes, and a clear implementation roadmap."
+    if scope == "ui_ux":
+        return "Provide the page hierarchy, UI/UX layout structure, sample conversion copy with clear CTAs, and visual design specifications."
+    if scope == "fullstack":
+        stack_note = f" using {', '.join(stated_tech)}" if stated_tech else ""
+        return f"Provide the system architecture, data schema, backend API endpoints, frontend components{stack_note} in fenced code blocks, and setup steps."
+    if scope == "testing_deploy":
+        return "Provide automated test cases, validation checks, and step-by-step deployment configuration."
+
+    # Proportional frontend/web default: layout + clean responsive code without enterprise bloat
+    if domain == "business_website":
+        return "First propose a concise page/section plan tailored to the business above, then provide a clean, responsive HTML/CSS (or React) implementation in fenced code blocks."
+    if domain == "startup_landing_page":
+        return "Provide high-converting section copy structure (hero, benefits, social proof, CTA, FAQ) and a clean responsive landing page implementation in fenced code blocks."
+    return "Provide a clean section breakdown and responsive frontend implementation in fenced code blocks, with brief setup notes."
 
 
 def _format_sections(
@@ -285,18 +289,25 @@ def _add_specialized_domain_blocks(
     prompt: str,
     lower: str,
     stated_tech: List[str],
+    deliverable_scope: str,
     blocks: List[Tuple[str, str]],
     changes: List[Dict[str, str]],
     target_model: str,
     orig_eval: Dict[str, Any],
 ) -> None:
-    """Populates tailored sections & meaningful placeholders for recognized software/web/AI domains."""
+    """
+    Populates concise, proportional, context-aware sections with minimal placeholders
+    tailored to the detected domain and deliverable scope.
+    """
     normalized_task = normalize_task_text(prompt)
     role_map = {
-        "business_website": "a senior full-stack web developer and conversion-focused UX designer",
-        "ecommerce_website": "a senior full-stack e-commerce architect",
-        "portfolio_website": "a front-end web engineer and UI designer",
-        "ai_chatbot": "a senior conversational AI and backend systems engineer",
+        "business_website": "a web designer and conversion-focused front-end developer",
+        "restaurant_website": "a web designer and hospitality UX specialist",
+        "ecommerce_website": "an e-commerce web architect and UX designer",
+        "portfolio_website": "a front-end developer and personal-brand UI designer",
+        "startup_landing_page": "a conversion copywriter and startup landing-page designer",
+        "service_website": "a small-business web designer and lead-conversion specialist",
+        "ai_chatbot": "a conversational AI and backend systems engineer",
         "enterprise_system": "a principal enterprise software architect",
     }
 
@@ -317,130 +328,177 @@ def _add_specialized_domain_blocks(
     blocks.append(("task", normalized_task))
 
     if domain == "business_website":
-        blocks.append(("context", "Business type, industry & primary goal: [BUSINESS_TYPE_AND_PRIMARY_GOAL]"))
-        blocks.append(("target_audience", "[IDEAL_CUSTOMERS]"))
+        # Keep only 2 essential placeholders; do NOT guess business type or bloat with enterprise specs
+        blocks.append(("context", "Business type & offerings: [BUSINESS_TYPE_AND_OFFERINGS]"))
+        blocks.append(("target_audience", "[PRIMARY_GOAL_AND_AUDIENCE]"))
         blocks.append((
             "requirements",
-            "- Required pages & sections: [REQUIRED_PAGES_AND_SECTIONS]\n"
-            "- Essential functionality: [ESSENTIAL_WEBSITE_FEATURES]\n"
-            "- UI/UX style & design references: [DESIGN_STYLE_OR_REFERENCE_SITES]",
+            "- Organize intuitive navigation and key pages tailored to the business above (e.g., Home, Services/Products, About, Contact).\n"
+            "- Include a clear above-the-fold value proposition, prominent primary call-to-action (CTA), and lead-capture/inquiry path.\n"
+            "- Add trust-building elements (client testimonials, credentials, clear contact details) without inventing facts.",
         ))
-        tech_line = f"- Preferred stack & hosting: {', '.join(stated_tech)}" if stated_tech else "- Preferred stack & hosting: [PREFERRED_TECH_STACK_AND_HOSTING]"
-        blocks.append(("technical_specs", tech_line))
+        if stated_tech:
+            blocks.append(("technical_specs", f"- Stack: {', '.join(stated_tech)} (preserved from prompt)"))
         blocks.append((
             "constraints",
-            "- Ensure responsive mobile-first layout, accessible color contrast, HTTPS, and form input/spam validation.\n"
-            "- Optimize initial page load speed and semantic HTML for SEO.\n"
-            "- Do not invent business claims, pricing, or testimonials; mark placeholder copy clearly.",
+            "- Mobile-first responsive layout, accessible contrast/navigation (WCAG), and clean form validation.\n"
+            "- Keep scope proportional and practical; do not invent business claims, prices, or testimonials.",
         ))
-        blocks.append((
-            "output_format",
-            "Provide the site architecture, page/section breakdown, responsive implementation in fenced code blocks, and deployment instructions.",
-        ))
-        blocks.append((
-            "quality_criteria",
-            "- Verify desktop and mobile breakpoints, keyboard navigation, form error states, and SEO metadata.",
-        ))
+        blocks.append(("output_format", _expected_output_by_scope(deliverable_scope, domain, stated_tech)))
         changes.append({
             "type": "domain_tailoring",
-            "description": "Tailored structure for a business website (industry, conversion goal, pages, features, UX, security/SEO, deployment) without inventing business details.",
+            "description": "Added only 2 essential business/goal placeholders, conversion & UX guidance, and proportional output scope without assuming business type.",
+        })
+
+    elif domain == "restaurant_website":
+        blocks.append(("context", "Restaurant concept & location: [CUISINE_STYLE_AND_LOCATION]"))
+        blocks.append((
+            "requirements",
+            "- Categorized Menu with clear section headings, descriptions, and dietary notes (vegetarian, gluten-free, etc.).\n"
+            "- Table Reservations & Ordering: [OPENING_HOURS_AND_RESERVATION_LINK].\n"
+            "- Location, interactive map/directions link, opening hours, and mobile click-to-call button.\n"
+            "- Trust & engagement: authentic food photography placeholders and customer review highlights.",
+        ))
+        if stated_tech:
+            blocks.append(("technical_specs", f"- Stack: {', '.join(stated_tech)} (preserved from prompt)"))
+        blocks.append((
+            "constraints",
+            "- Mobile-first responsive design (diners commonly browse on mobile for hours, menu, and directions) and accessible navigation.\n"
+            "- Do not fabricate menu prices, addresses, phone numbers, or customer reviews.",
+        ))
+        blocks.append(("output_format", _expected_output_by_scope(deliverable_scope, domain, stated_tech)))
+        changes.append({
+            "type": "domain_tailoring",
+            "description": "Added restaurant-specific features (menu, reservations, location/hours, mobile click-to-call, reviews) with only 2 focused placeholders.",
         })
 
     elif domain == "ecommerce_website":
-        blocks.append(("context", "Store catalog & product variants: [PRODUCT_CATALOG_AND_VARIANTS]"))
-        blocks.append(("target_audience", "[TARGET_SHOPPERS_AND_CURRENCY]"))
+        blocks.append(("context", "Products & catalog scope: [PRODUCT_TYPES_AND_CATALOG_SIZE]"))
         blocks.append((
             "requirements",
-            "- Product catalog browsing, search/filtering, and product detail views.\n"
-            "- Shopping cart state management, checkout flow via [PAYMENT_GATEWAY], and order confirmation/history.",
+            "- Product catalog with category browsing, search/filtering, and clear product cards.\n"
+            "- Shopping cart, streamlined checkout, and order confirmation/tracking.\n"
+            "- Payment & shipping scope: [PAYMENT_AND_SHIPPING_SCOPE].\n"
+            "- Conversion & trust: transparent shipping/return policies, security reassurance, and clear primary CTAs.",
         ))
-        stack_str = ", ".join(stated_tech) if stated_tech else "React and Node.js"
-        blocks.append((
-            "technical_specs",
-            f"- Frontend & Backend Stack: {stack_str} (preserved from prompt)\n"
-            "- Database: [DATABASE_ENGINE]\n"
-            "- Authentication & Deployment: [AUTH_AND_DEPLOYMENT_TARGET]",
-        ))
+        if stated_tech:
+            blocks.append((
+                "technical_specs",
+                f"- Stack: {', '.join(stated_tech)} (preserved from prompt)\n"
+                "- Persistence: [DATABASE_ENGINE]",
+            ))
         blocks.append((
             "constraints",
-            "- Perform price, tax, and inventory validation strictly server-side; enforce HTTPS, input validation, and parameterized queries.\n"
-            "- Do not hardcode real payment API keys or fabricate product data.",
+            "- Mobile-first checkout UX, accessible controls, server-side price/inventory validation, and HTTPS/input validation.\n"
+            "- Never hardcode real payment API keys or invent product catalog prices.",
         ))
-        blocks.append((
-            "output_format",
-            "Provide system architecture, database schema, backend REST endpoints, frontend component code in fenced code blocks, and local setup instructions.",
-        ))
-        blocks.append((
-            "quality_criteria",
-            "- Include unit/integration tests covering empty cart, invalid quantity, out-of-stock handling, and checkout validation.",
-        ))
+        blocks.append(("output_format", _expected_output_by_scope(deliverable_scope, domain, stated_tech)))
+        if deliverable_scope == "fullstack":
+            blocks.append((
+                "quality_criteria",
+                "- Include tests covering empty cart, invalid quantity, out-of-stock handling, and checkout validation.",
+            ))
         changes.append({
             "type": "domain_tailoring",
-            "description": "Preserved React/Node.js stack and added e-commerce catalog, payment, server-side validation, database, and deployment specifications.",
+            "description": "Tailored e-commerce features (catalog, cart, checkout, order tracking, trust signals) proportionally to the requested scope.",
         })
 
     elif domain == "portfolio_website":
-        blocks.append(("context", "Profession & primary goal: [YOUR_ROLE_AND_PRIMARY_GOAL]"))
-        blocks.append(("target_audience", "[PRIMARY_AUDIENCE]"))
-        ui_note = "Dark mode theme (preserved from prompt)" if "dark" in lower else "Responsive theme"
+        blocks.append(("context", "Role & portfolio objective: [YOUR_DISCIPLINE_AND_GOAL]"))
+        ui_line = (
+            "- Apply a dark-mode visual palette with high-contrast readable typography (preserved from prompt)."
+            if "dark" in lower
+            else "- Use a clean, mobile-first visual hierarchy with strong typography and clear navigation."
+        )
         blocks.append((
             "requirements",
-            f"- Visual design: {ui_note}; typography & accent preference: [ACCENT_COLOR_OR_TYPOGRAPHY_PREFERENCE]\n"
-            "- Sections to include: [PORTFOLIO_SECTIONS]",
+            f"{ui_line}\n"
+            "- Include core sections: Featured Projects ([FEATURED_PROJECTS_LIST]), Skills & Experience, Testimonials, and Contact / Resume link.\n"
+            "- Include clear calls to action for hiring managers or prospective clients.",
         ))
-        tech_line = f"- Frontend stack: {', '.join(stated_tech)}" if stated_tech else "- Frontend stack & hosting: [FRONTEND_STACK_AND_HOSTING]"
-        blocks.append(("technical_specs", tech_line))
+        if stated_tech:
+            blocks.append(("technical_specs", f"- Stack: {', '.join(stated_tech)} (preserved from prompt)"))
         blocks.append((
             "constraints",
-            "- Ensure WCAG AA contrast in dark mode, fast asset/image loading, and clean mobile-to-desktop responsiveness.\n"
-            "- Do not fabricate project metrics, employer names, or testimonials.",
+            "- Accessible contrast (WCAG AA), fast asset loading, and clean mobile/desktop responsiveness.\n"
+            "- Do not fabricate project metrics, company names, or testimonials.",
         ))
-        blocks.append((
-            "output_format",
-            "Provide the component/section layout, responsive code in fenced code blocks, and static deployment steps.",
-        ))
-        blocks.append((
-            "quality_criteria",
-            "- Verify dark-mode text contrast, keyboard focus rings, responsive navigation, and working anchor/contact interactions.",
-        ))
+        blocks.append(("output_format", _expected_output_by_scope(deliverable_scope, domain, stated_tech)))
         changes.append({
             "type": "domain_tailoring",
-            "description": "Preserved dark-mode preference and structured portfolio sections, contrast checks, stack/hosting, and deployment.",
+            "description": "Tailored portfolio structure (projects, skills, testimonials, contact) with lightweight scope and only 2 placeholders.",
+        })
+
+    elif domain == "startup_landing_page":
+        blocks.append(("context", "Product & value proposition: [STARTUP_PRODUCT_AND_VALUE_PROP]"))
+        blocks.append(("target_audience", "[TARGET_USERS_AND_PRIMARY_CTA]"))
+        blocks.append((
+            "requirements",
+            "- Above-the-fold hero with a sharp headline, concise value proposition, and prominent primary CTA.\n"
+            "- Key benefits / 'How it works' section, social proof/trust signals, brief FAQ, and low-friction lead capture form.\n"
+            "- Clear visual hierarchy and mobile-first responsive layout.",
+        ))
+        if stated_tech:
+            blocks.append(("technical_specs", f"- Stack: {', '.join(stated_tech)} (preserved from prompt)"))
+        blocks.append((
+            "constraints",
+            "- Fast page load speed, accessible forms/buttons, and clear privacy note on lead capture.\n"
+            "- Do not invent user counts, funding claims, or customer logos.",
+        ))
+        blocks.append(("output_format", _expected_output_by_scope(deliverable_scope, domain, stated_tech)))
+        changes.append({
+            "type": "domain_tailoring",
+            "description": "Optimized startup landing-page prompt for conversion (hero CTA, lead capture, social proof, mobile UX) with 2 focused placeholders.",
+        })
+
+    elif domain == "service_website":
+        blocks.append(("context", "Service offerings & area: [SERVICE_OFFERINGS_AND_AREA]"))
+        blocks.append((
+            "requirements",
+            "- Clear Services overview, online Booking or quote Inquiry form, and transparent Pricing guidance: [BOOKING_OR_PRICING_DETAILS].\n"
+            "- Trust signals (certifications, client reviews, local contact info) and prominent booking/contact CTA.",
+        ))
+        if stated_tech:
+            blocks.append(("technical_specs", f"- Stack: {', '.join(stated_tech)} (preserved from prompt)"))
+        blocks.append((
+            "constraints",
+            "- Mobile-first responsive design, accessible forms with spam/input validation, and no fabricated claims or reviews.",
+        ))
+        blocks.append(("output_format", _expected_output_by_scope(deliverable_scope, domain, stated_tech)))
+        changes.append({
+            "type": "domain_tailoring",
+            "description": "Tailored service-business structure (services, booking, pricing guidance, inquiries, trust signals).",
         })
 
     elif domain == "ai_chatbot":
         blocks.append(("context", "Chatbot domain & use case: [CHATBOT_USE_CASE_AND_DOMAIN]"))
-        blocks.append(("target_audience", "[CHATBOT_TARGET_USERS]"))
         blocks.append((
             "requirements",
-            "- Knowledge & context: [KNOWLEDGE_SOURCE_AND_MEMORY]\n"
-            "- Replace vague 'fast and smart' goals with measurable behavior: stream responses with target first-token latency of [TARGET_LATENCY_MS], ground answers in retrieved context, and admit uncertainty when unsure.",
+            "- Knowledge & context: [KNOWLEDGE_SOURCE_AND_MEMORY].\n"
+            "- Replace 'fast and smart' with measurable targets: stream responses targeting [TARGET_LATENCY_MS], ground answers in retrieved context, and state uncertainty when unsure.",
         ))
-        tech_line = f"- Model & stack: {', '.join(stated_tech)}" if stated_tech else "- Model provider & backend stack: [LLM_PROVIDER_AND_BACKEND_STACK]"
+        tech_line = f"- Stack: {', '.join(stated_tech)}" if stated_tech else "- Provider & stack: [LLM_PROVIDER_AND_BACKEND_STACK]"
         blocks.append(("technical_specs", tech_line))
         blocks.append((
             "constraints",
-            "- Add prompt-injection guardrails, input length limits, rate limiting, and graceful API error fallbacks.\n"
+            "- Add prompt-injection guardrails, rate limiting, and timeout fallback handling.\n"
             f"- {NO_FABRICATION_CONSTRAINT}",
         ))
-        blocks.append((
-            "output_format",
-            "Provide system architecture, streaming chat API design, grounded system prompt, and runnable code in fenced code blocks.",
-        ))
+        blocks.append(("output_format", _expected_output_by_scope("fullstack", domain, stated_tech)))
         blocks.append((
             "quality_criteria",
-            "- Validate response streaming latency, groundedness against source documents, out-of-scope refusal, and timeout fallback behavior.",
+            "- Validate streaming latency, groundedness against source documents, and out-of-scope refusal.",
         ))
         changes.append({
             "type": "domain_tailoring",
-            "description": "Converted subjective 'fast and smart' phrasing into measurable latency streaming, RAG grounding, guardrails, and evaluation criteria.",
+            "description": "Converted subjective 'fast and smart' goals into measurable latency, grounding, guardrails, and evaluation criteria.",
         })
 
     elif domain == "enterprise_system":
         is_hospital = "hospital" in lower or "clinic" in lower
-        role_hint = "User roles & permissions (e.g., Admin, Doctor, Nurse, Receptionist, Patient): [USER_ROLES_AND_PERMISSIONS]" if is_hospital else "User roles & permissions: [USER_ROLES_AND_PERMISSIONS]"
+        role_hint = "User roles & permissions (e.g., Admin, Doctor, Receptionist, Patient): [USER_ROLES_AND_PERMISSIONS]" if is_hospital else "User roles & permissions: [USER_ROLES_AND_PERMISSIONS]"
         blocks.append(("context", role_hint))
-        blocks.append(("requirements", "- Core functional modules & workflows: [CORE_SYSTEM_MODULES]"))
+        blocks.append(("requirements", "- Core modules & workflows: [CORE_SYSTEM_MODULES]"))
         stack_str = ", ".join(stated_tech) if stated_tech else "Java Spring Boot"
         blocks.append((
             "technical_specs",
@@ -449,27 +507,24 @@ def _add_specialized_domain_blocks(
             "- API & Client Scope: [API_AND_FRONTEND_SCOPE]",
         ))
         privacy_line = (
-            "- Enforce role-based access control (RBAC), DTO validation, centralized exception handling, audit logging, and strict patient/PII privacy safeguards."
+            "- Enforce role-based access control (RBAC), DTO validation, centralized exception handling, audit logging, and strict patient/PII privacy."
             if is_hospital
             else "- Enforce role-based access control (RBAC), input validation, centralized exception handling, and audit logging."
         )
         blocks.append((
             "constraints",
             f"{privacy_line}\n"
-            "- Do not fabricate compliance certifications or production database credentials.",
+            "- Do not fabricate compliance certifications or production credentials.",
         ))
-        blocks.append((
-            "output_format",
-            "Provide layered package architecture, relational entity schema, REST controller/service/repository code in fenced code blocks, and configuration steps.",
-        ))
+        blocks.append(("output_format", _expected_output_by_scope("fullstack", domain, stated_tech)))
         test_hint = "JUnit 5 and Mockito" if "Java" in stated_tech or "Spring Boot" in stated_tech else "automated unit and integration tests"
         blocks.append((
             "quality_criteria",
-            f"- Include {test_hint} covering validation failures, unauthorized access (401/403), and core business workflows.",
+            f"- Include {test_hint} covering validation errors, unauthorized access (401/403), and core workflows.",
         ))
         changes.append({
             "type": "domain_tailoring",
-            "description": f"Preserved {stack_str} and structured enterprise RBAC, data entities, database, security/privacy, and {test_hint} validation criteria.",
+            "description": f"Preserved {stack_str} and structured RBAC, domain modules, database, privacy safeguards, and {test_hint} validation.",
         })
 
 
@@ -481,7 +536,7 @@ def improve_prompt_rule_based(
 ) -> Dict[str, Any]:
     """
     Intelligent, deterministic prompt improvement engine.
-    Adapts missing-info detection, placeholders, and structural sections to the prompt's actual intent.
+    Adapts missing-info detection, minimal explained placeholders, and proportional structure to the prompt's actual intent.
     """
     if orig_eval is None:
         orig_eval = evaluate_prompt(prompt, category=category, target_model=target_model)
@@ -490,6 +545,7 @@ def improve_prompt_rule_based(
     lower = prompt.strip().lower()
     domain = orig_eval.get("detected_intent") or detect_domain(prompt, category)
     stated_tech = extract_stated_technologies(prompt)
+    deliverable_scope = detect_deliverable_scope(prompt, stated_tech)
     conflicts = orig_eval.get("conflicts", [])
 
     changes: List[Dict[str, str]] = []
@@ -497,8 +553,11 @@ def improve_prompt_rule_based(
 
     specialized_domains = {
         "business_website",
+        "restaurant_website",
         "ecommerce_website",
         "portfolio_website",
+        "startup_landing_page",
+        "service_website",
         "ai_chatbot",
         "enterprise_system",
     }
@@ -509,6 +568,7 @@ def improve_prompt_rule_based(
             prompt=prompt,
             lower=lower,
             stated_tech=stated_tech,
+            deliverable_scope=deliverable_scope,
             blocks=blocks,
             changes=changes,
             target_model=target_model,
@@ -522,7 +582,6 @@ def improve_prompt_rule_based(
         out_res = orig_eval["scores"]["output_format"]
         is_image_mode = category == "image_generation" or target_model == "image"
 
-        # 1. Role
         matched_role_ids = [s["id"] for s in ctx_res["matched"]]
         role_name = CATEGORY_ROLES.get(category)
         if role_name and "role_persona" not in matched_role_ids and not is_image_mode:
@@ -538,10 +597,8 @@ def improve_prompt_rule_based(
                     "description": "Added an appropriate expert role (edit if needed).",
                 })
 
-        # 2. Task / Objective
         blocks.append(("task", normalized_task))
 
-        # 3. Input (if dangling pronoun reference)
         clarity_missed_ids = [s["id"] for s in clarity_res["missed"]]
         if "dangling_reference" in clarity_missed_ids:
             blocks.append(("input", "[PASTE_THE_TEXT_OR_CODE_HERE]"))
@@ -550,12 +607,11 @@ def improve_prompt_rule_based(
                 "description": "Added [PASTE_THE_TEXT_OR_CODE_HERE] so 'it'/'this' has explicit input material.",
             })
 
-        # 4. Context & Audience (only if needed)
         if ctx_res["score"] < 70 and target_model != "image":
             blocks.append(("context", "[PROJECT_BACKGROUND_AND_GOAL]"))
             changes.append({
                 "type": "added_placeholder",
-                "description": "Added [PROJECT_BACKGROUND_AND_GOAL] to clarify project purpose and situation.",
+                "description": "Added [PROJECT_BACKGROUND_AND_GOAL] to clarify purpose.",
             })
 
         has_audience = "audience_stated" in [s["id"] for s in spec_res["matched"]]
@@ -566,7 +622,6 @@ def improve_prompt_rule_based(
                 "description": "Added [INTENDED_AUDIENCE] so tone and depth match the reader.",
             })
 
-        # 5. Technical specs / Constraints
         if const_res["score"] < 70:
             if target_model == "image":
                 blocks.append((
@@ -604,7 +659,6 @@ def improve_prompt_rule_based(
                     "description": "Added tone, length, and anti-hallucination constraints.",
                 })
 
-        # 6. Expected Output
         if out_res["score"] < 70:
             fmt_key = "image_generation" if target_model == "image" else category
             cat_format = CATEGORY_FORMATS.get(fmt_key, CATEGORY_FORMATS["general"])
