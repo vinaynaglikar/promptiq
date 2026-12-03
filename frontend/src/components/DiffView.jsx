@@ -2,10 +2,18 @@ import React, { useState, useMemo } from 'react';
 import { GitCompare, Eye, Edit3, RotateCcw } from 'lucide-react';
 import CopyButton from './CopyButton';
 
-export default function DiffView({ diff, improvedPrompt, changes, placeholders, onPromptChange }) {
+export default function DiffView({ diff, improvedPrompt, changes, placeholders, placeholderGuides = [], onPromptChange }) {
   const [showChanges, setShowChanges] = useState(true);
   const [placeholderValues, setPlaceholderValues] = useState({});
   const [interactiveMode, setInteractiveMode] = useState(false);
+
+  const guideMap = useMemo(() => {
+    const map = {};
+    (placeholderGuides || []).forEach((g) => {
+      if (g?.placeholder) map[g.placeholder] = g;
+    });
+    return map;
+  }, [placeholderGuides]);
 
   const customizedPrompt = useMemo(() => {
     if (!improvedPrompt) return '';
@@ -91,20 +99,28 @@ export default function DiffView({ diff, improvedPrompt, changes, placeholders, 
             )}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {placeholders.map((ph, idx) => (
-              <div key={idx} className="space-y-1">
-                <label className="text-[11px] font-mono text-mutedText block truncate">
-                  {ph}
-                </label>
-                <input
-                  type="text"
-                  value={placeholderValues[ph] || ''}
-                  onChange={(e) => handlePlaceholderInput(ph, e.target.value)}
-                  placeholder={`Value for ${ph}...`}
-                  className="w-full px-2.5 py-1 text-xs rounded-md border border-border bg-elevated text-primaryText focus:border-neutral-400 focus:outline-none"
-                />
-              </div>
-            ))}
+            {placeholders.map((ph, idx) => {
+              const guide = guideMap[ph];
+              return (
+                <div key={idx} className="space-y-1">
+                  <label className="text-[11px] font-mono text-mutedText block truncate">
+                    {ph}
+                  </label>
+                  {guide?.description && (
+                    <p className="text-[11px] text-secondaryText leading-snug">
+                      {guide.description}
+                    </p>
+                  )}
+                  <input
+                    type="text"
+                    value={placeholderValues[ph] || ''}
+                    onChange={(e) => handlePlaceholderInput(ph, e.target.value)}
+                    placeholder={guide?.example ? `e.g., ${guide.example}` : `Value for ${ph}...`}
+                    className="w-full px-2.5 py-1 text-xs rounded-md border border-border bg-elevated text-primaryText focus:border-neutral-400 focus:outline-none"
+                  />
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

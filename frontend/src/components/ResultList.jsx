@@ -7,6 +7,8 @@ import {
   ChevronDown,
   ChevronUp,
   Info,
+  HelpCircle,
+  ListChecks,
 } from 'lucide-react';
 
 export default function ResultList({ evaluation }) {
@@ -14,7 +16,19 @@ export default function ResultList({ evaluation }) {
 
   if (!evaluation) return null;
 
-  const { strengths, weaknesses, suggestions, conflicts, notices, scores, disclaimer } = evaluation;
+  const {
+    detected_intent,
+    clarity_assessment,
+    missing_information,
+    clarification,
+    strengths,
+    weaknesses,
+    suggestions,
+    conflicts,
+    notices,
+    scores,
+    disclaimer,
+  } = evaluation;
 
   return (
     <div className="space-y-4" aria-live="polite">
@@ -49,6 +63,74 @@ export default function ResultList({ evaluation }) {
               <p key={i}>{n}</p>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Clarity Assessment & Missing Information */}
+      {(clarity_assessment || (missing_information && missing_information.length > 0)) && (
+        <div className="bg-surface p-4 rounded-xl border border-border space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-medium text-primaryText flex items-center gap-1.5">
+              <ListChecks className="w-3.5 h-3.5 text-mutedText" strokeWidth={1.75} />
+              <span>Clarity & missing information</span>
+            </h3>
+            {detected_intent && (
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-elevated border border-border text-secondaryText">
+                {detected_intent.replace(/_/g, ' ')}
+              </span>
+            )}
+          </div>
+          {clarity_assessment && (
+            <p className="text-xs text-secondaryText leading-relaxed">{clarity_assessment}</p>
+          )}
+          {missing_information && missing_information.length > 0 && (
+            <ul className="space-y-1.5 text-xs text-secondaryText border-t border-border pt-2.5">
+              {missing_information.map((item, idx) => (
+                <li key={item.key || idx} className="flex items-start gap-2">
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono border shrink-0 ${
+                    item.importance === 'critical'
+                      ? 'bg-amber-50 border-amber-200 text-amber-800'
+                      : 'bg-elevated border-border text-mutedText'
+                  }`}>
+                    {item.importance}
+                  </span>
+                  <div className="leading-relaxed">
+                    <span className="font-medium text-primaryText">{item.label}:</span>{' '}
+                    <span>{item.reason}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {/* Clarification Questions or Explicit Assumptions */}
+      {clarification && (clarification.questions?.length > 0 || clarification.assumptions?.length > 0) && (
+        <div className="bg-surface p-4 rounded-xl border border-border space-y-2.5">
+          <h3 className="text-xs font-medium text-primaryText flex items-center gap-1.5">
+            <HelpCircle className="w-3.5 h-3.5 text-mutedText" strokeWidth={1.75} />
+            <span>
+              {clarification.needs_clarification ? 'Clarification questions' : 'Explicit assumptions'}
+            </span>
+          </h3>
+          {clarification.questions?.length > 0 && (
+            <ol className="space-y-1.5 text-xs text-primaryText pl-4 list-decimal">
+              {clarification.questions.map((q, idx) => (
+                <li key={idx} className="leading-relaxed">{q}</li>
+              ))}
+            </ol>
+          )}
+          {clarification.assumptions?.length > 0 && (
+            <ul className="space-y-1 text-xs text-secondaryText">
+              {clarification.assumptions.map((a, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="text-mutedText">•</span>
+                  <span className="leading-relaxed">{a}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 

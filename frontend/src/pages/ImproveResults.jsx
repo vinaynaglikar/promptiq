@@ -49,6 +49,8 @@ export default function ImproveResults() {
     improved_prompt,
     changes,
     placeholders,
+    placeholder_guides,
+    clarification,
     diff,
     original_evaluation,
     improved_evaluation,
@@ -83,6 +85,16 @@ export default function ImproveResults() {
       })
       .join('\n');
 
+    const placeholderSection = (placeholder_guides && placeholder_guides.length > 0)
+      ? `\n## Placeholder Guide\n${placeholder_guides.map((g) => `- \`${g.placeholder}\`: ${g.description}`).join('\n')}`
+      : '';
+
+    const clarificationSection = clarification?.questions?.length
+      ? `\n## Clarification Questions\n${clarification.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}`
+      : clarification?.assumptions?.length
+      ? `\n## Explicit Assumptions\n${clarification.assumptions.map((a) => `- ${a}`).join('\n')}`
+      : '';
+
     return `# PromptIQ Evaluation Report
 Generated: ${timestamp}
 Category: ${category}
@@ -93,7 +105,7 @@ Mode: ${mode_used} ${model ? `(${model})` : ''}
 - Original Prompt: ${origScore}/100 (${original_evaluation.label})
 - Improved Prompt: ${imprScore}/100 (${improved_evaluation.label})
 - Delta: ${imprScore >= origScore ? `+${imprScore - origScore}` : `${imprScore - origScore}`} points
-
+${original_evaluation.clarity_assessment ? `\n## Clarity Assessment\n${original_evaluation.clarity_assessment}\n` : ''}${clarificationSection}
 ## Original Prompt
 \`\`\`
 ${original_prompt}
@@ -103,7 +115,7 @@ ${original_prompt}
 \`\`\`
 ${activePrompt || improved_prompt}
 \`\`\`
-
+${placeholderSection}
 ## Applied Structural Changes
 ${formattedChanges || 'None'}
 
@@ -220,8 +232,58 @@ ${formattedChanges || 'None'}
         improvedPrompt={improved_prompt}
         changes={changes}
         placeholders={placeholders}
+        placeholderGuides={placeholder_guides}
         onPromptChange={setActivePrompt}
       />
+
+      {/* Clarification & Placeholder Guide */}
+      {(clarification?.questions?.length > 0 || clarification?.assumptions?.length > 0 || placeholder_guides?.length > 0) && (
+        <div className="bg-surface rounded-xl border border-border p-5 space-y-4">
+          {clarification?.questions?.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold text-primaryText">Clarification questions</h3>
+              <ol className="space-y-1.5 text-xs text-secondaryText pl-4 list-decimal">
+                {clarification.questions.map((q, idx) => (
+                  <li key={idx} className="leading-relaxed text-primaryText">{q}</li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {clarification?.assumptions?.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold text-primaryText">Explicit assumptions</h3>
+              <ul className="space-y-1.5 text-xs text-secondaryText">
+                {clarification.assumptions.map((a, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="text-mutedText">•</span>
+                    <span className="leading-relaxed">{a}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {placeholder_guides && placeholder_guides.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold text-primaryText">Placeholder requirements</h3>
+              <ul className="space-y-2 text-xs text-secondaryText">
+                {placeholder_guides.map((g, idx) => (
+                  <li key={idx} className="space-y-0.5">
+                    <span className="font-mono text-[11px] bg-elevated px-1.5 py-0.5 rounded border border-border text-primaryText">
+                      {g.placeholder}
+                    </span>
+                    <p className="text-xs text-secondaryText leading-relaxed pl-0.5">
+                      {g.description}
+                      {g.example ? ` (e.g., ${g.example})` : ''}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Score Comparison */}
       <ScoreComparison

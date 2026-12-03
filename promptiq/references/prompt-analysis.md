@@ -7,7 +7,15 @@ Use this step-by-step procedure for `/promptiq analyze` or the analysis stage of
 - Confirm the prompt is non-empty after trimming and `<= 5000` characters.
 - Check whether the prompt appears non-English (high non-ASCII ratio or multiple non-English stop words); if so, attach an English-calibration advisory notice.
 
-## Step 2: Detect Structural Conflicts
+## Step 2: Detect Domain Intent & Missing Information
+
+Identify the specific task domain (e.g., `business_website`, `ecommerce_website`, `portfolio_website`, `ai_chatbot`, `enterprise_system`, or category fallback) and check what the user already specified (technologies, UI preferences, roles, security, performance, deployment).
+
+Report **only** missing details relevant to that domain:
+- **Critical missing info (>= 2 missing):** Set `needs_clarification = true` and generate 3–5 focused clarification questions that materially change the output.
+- **Actionable prompt (core intent/stack present):** Set `needs_clarification = false` and state explicit architectural/design assumptions.
+
+## Step 3: Detect Structural Conflicts
 
 Scan for contradictory constraints before scoring Clarity (see `./evaluation-rules.md` Section 6):
 - Opposing length (`short` vs `detailed`)

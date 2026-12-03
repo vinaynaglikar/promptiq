@@ -11,7 +11,11 @@ Use this procedure for `/promptiq improve` or the improvement stage of PromptIQ.
 
 ---
 
-## Step 1: Decide Which Structural Blocks Are Needed
+## Step 1: Build Domain-Relevant Sections (No Generic Placeholder Spam)
+
+Only include sections relevant to the prompt's intent (`Role`, `Task` / Objective, `Input`, `Context`, `Target Audience`, `Requirements`, `Technical Specifications`, `Constraints`, `Expected Output`, `Quality & Validation Criteria`).
+
+Never emit generic placeholders like `[WHO_YOU_ARE_AND_WHY_YOU_NEED_THIS]` or `[LANGUAGE_AND_VERSION]` when a domain-specific placeholder is clearer or the user already stated their stack (e.g., preserve `React and Node.js`, `Java Spring Boot`, or `dark mode` verbatim). Every placeholder emitted must include a clear explanation of what information it requires.
 
 Based on the original evaluation:
 

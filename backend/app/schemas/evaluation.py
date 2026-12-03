@@ -58,6 +58,29 @@ class ConflictSchema(BaseModel):
     evidence: List[str]
 
 
+class MissingInfoItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: str
+    label: str
+    importance: str
+    reason: str
+
+
+class PlaceholderGuide(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    placeholder: str
+    description: str
+    example: Optional[str] = None
+
+
+class ClarificationResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    needs_clarification: bool
+    critical_missing: List[str] = Field(default_factory=list)
+    questions: List[str] = Field(default_factory=list)
+    assumptions: List[str] = Field(default_factory=list)
+
+
 class EvaluateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompt: str = Field(..., description="Prompt text (1 to 5000 characters)")
@@ -70,27 +93,35 @@ class EvaluateResponse(BaseModel):
     evaluation_id: int
     category: str
     target_model: str = "general"
+    detected_intent: str = "general"
     overall_score: int
     label: str
+    clarity_assessment: str = ""
     scores: ScoresSchema
     strengths: List[str]
     weaknesses: List[str]
     suggestions: List[str]
     conflicts: List[ConflictSchema]
     notices: List[str]
+    missing_information: List[MissingInfoItem] = Field(default_factory=list)
+    clarification: Optional[ClarificationResult] = None
     disclaimer: str
 
 
 class EvaluationData(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    detected_intent: str = "general"
     overall_score: int
     label: str
+    clarity_assessment: str = ""
     scores: ScoresSchema
     strengths: List[str]
     weaknesses: List[str]
     suggestions: List[str]
     conflicts: List[ConflictSchema]
     notices: List[str]
+    missing_information: List[MissingInfoItem] = Field(default_factory=list)
+    clarification: Optional[ClarificationResult] = None
     disclaimer: str
 
 
@@ -119,6 +150,7 @@ class ImproveResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     evaluation_id: int
     target_model: str = "general"
+    detected_intent: str = "general"
     mode_requested: str
     mode_used: str
     model: Optional[str] = None
@@ -127,6 +159,8 @@ class ImproveResponse(BaseModel):
     improved_prompt: str
     changes: List[ImprovementChange]
     placeholders: List[str]
+    placeholder_guides: List[PlaceholderGuide] = Field(default_factory=list)
+    clarification: Optional[ClarificationResult] = None
     diff: List[DiffSegment]
     original_evaluation: EvaluationData
     improved_evaluation: EvaluationData

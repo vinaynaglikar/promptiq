@@ -9,6 +9,8 @@ from app.evaluation.context import score_context
 from app.evaluation.constraints import score_constraints
 from app.evaluation.output_format import score_output_format
 from app.evaluation.suggestions import generate_feedback
+from app.evaluation.domain_analyzer import analyze_domain_context
+from app.evaluation.utils import find_vague_words
 
 HEURISTIC_DISCLAIMER = (
     "PromptIQ scores are heuristic estimates based on transparent rules about how a prompt is written. "
@@ -182,14 +184,26 @@ def evaluate_prompt(
         for name, res in param_results.items()
     }
 
+    domain_analysis = analyze_domain_context(
+        trimmed,
+        category=category,
+        scores=scores_dict,
+        conflicts=conflicts,
+        vague_words=find_vague_words(trimmed),
+    )
+
     return {
+        "detected_intent": domain_analysis["detected_intent"],
         "overall_score": overall_score,
         "label": label,
+        "clarity_assessment": domain_analysis["clarity_assessment"],
         "scores": scores_dict,
         "strengths": strengths,
         "weaknesses": weaknesses,
         "suggestions": suggestions,
         "conflicts": conflicts,
         "notices": notices,
+        "missing_information": domain_analysis["missing_information"],
+        "clarification": domain_analysis["clarification"],
         "disclaimer": HEURISTIC_DISCLAIMER,
     }

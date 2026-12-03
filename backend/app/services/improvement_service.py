@@ -5,7 +5,11 @@ from app.models.evaluation import EvaluationModel
 from app.schemas.evaluation import ImproveRequest, ImproveResponse
 from app.evaluation.scorer import evaluate_prompt
 from app.evaluation.diff import compute_diff
-from app.improvement.rule_based import improve_prompt_rule_based, extract_placeholders
+from app.improvement.rule_based import (
+    improve_prompt_rule_based,
+    extract_placeholders,
+    build_placeholder_guides,
+)
 from app.improvement.ai_prompt import build_ollama_system_prompt
 from app.improvement.validator import validate_ai_output
 from app.services.ollama_client import check_ollama_availability, call_ollama_chat
@@ -74,6 +78,11 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
         mode_used = "rule"
 
     placeholders = extract_placeholders(improved_text)
+    placeholder_guides = (
+        rule_result["placeholder_guides"]
+        if mode_used == "rule"
+        else build_placeholder_guides(placeholders)
+    )
 
     # Re-evaluate improved prompt: strip placeholders before scoring
     clean_for_scoring = re.sub(r"\[[A-Z0-9_]+\]", "", improved_text)
@@ -126,6 +135,7 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
     return ImproveResponse(
         evaluation_id=eval_id,
         target_model=target_model_str,
+        detected_intent=original_eval.get("detected_intent", category_str),
         mode_requested=mode_requested,
         mode_used=mode_used,
         model=model_name,
@@ -134,6 +144,8 @@ async def run_improvement(request: ImproveRequest, db: Session) -> ImproveRespon
         improved_prompt=improved_text,
         changes=changes,
         placeholders=placeholders,
+        placeholder_guides=placeholder_guides,
+        clarification=original_eval.get("clarification"),
         diff=diff_segments,
         original_evaluation=original_eval,
         improved_evaluation=improved_eval,
