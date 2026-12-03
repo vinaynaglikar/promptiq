@@ -1,0 +1,26 @@
+[
+  {
+    "title": "Student records",
+    "category": "coding",
+    "target_model": "chatgpt",
+    "text": "Create a Java program to manage student records including ID, name, GPA, and graduation status. Include methods for adding, updating, and displaying records."
+  },
+  {
+    "title": "FastAPI endpoint",
+    "category": "coding",
+    "target_model": "claude",
+    "text": "Write an asynchronous FastAPI endpoint for user registration with Pydantic validation, bcrypt hashing, and SQLite database persistence."
+  },
+  {
+    "title": "SQL indexing",
+    "category": "content_writing",
+    "target_model": "gemini",
+    "text": "Write a comprehensive technical guide explaining B-Tree indexing in PostgreSQL for junior developers, complete with SQL EXPLAIN ANALYZE examples."
+  },
+  {
+    "title": "Calculus tutor",
+    "category": "education",
+    "target_model": "general",
+    "text": "Act as a patient mathematics tutor. Explain derivatives to a beginner using the real-world analogy of a speedometer in a car, followed by 2 practice questions."
+  }
+]
